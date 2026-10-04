@@ -1,0 +1,333 @@
+{
+  "period_slots": [
+    {
+      "day_of_week": "MONDAY",
+      "period_number": 1
+    },
+    {
+      "day_of_week": "MONDAY",
+      "period_number": 2
+    },
+    {
+      "day_of_week": "MONDAY",
+      "period_number": 3
+    },
+    {
+      "day_of_week": "MONDAY",
+      "period_number": 4
+    },
+    {
+      "day_of_week": "MONDAY",
+      "period_number": 5
+    },
+    {
+      "day_of_week": "TUESDAY",
+      "period_number": 1
+    },
+    {
+      "day_of_week": "TUESDAY",
+      "period_number": 2
+    },
+    {
+      "day_of_week": "TUESDAY",
+      "period_number": 3
+    },
+    {
+      "day_of_week": "TUESDAY",
+      "period_number": 4
+    },
+    {
+      "day_of_week": "TUESDAY",
+      "period_number": 5
+    },
+    {
+      "day_of_week": "WEDNESDAY",
+      "period_number": 1
+    },
+    {
+      "day_of_week": "WEDNESDAY",
+      "period_number": 2
+    },
+    {
+      "day_of_week": "WEDNESDAY",
+      "period_number": 3
+    },
+    {
+      "day_of_week": "WEDNESDAY",
+      "period_number": 4
+    },
+    {
+      "day_of_week": "WEDNESDAY",
+      "period_number": 5
+    },
+    {
+      "day_of_week": "THURSDAY",
+      "period_number": 1
+    },
+    {
+      "day_of_week": "THURSDAY",
+      "period_number": 2
+    },
+    {
+      "day_of_week": "THURSDAY",
+      "period_number": 3
+    },
+    {
+      "day_of_week": "THURSDAY",
+      "period_number": 4
+    },
+    {
+      "day_of_week": "THURSDAY",
+      "period_number": 5
+    },
+    {
+      "day_of_week": "FRIDAY",
+      "period_number": 1
+    },
+    {
+      "day_of_week": "FRIDAY",
+      "period_number": 2
+    },
+    {
+      "day_of_week": "FRIDAY",
+      "period_number": 3
+    },
+    {
+      "day_of_week": "FRIDAY",
+      "period_number": 4
+    },
+    {
+      "day_of_week": "FRIDAY",
+      "period_number": 5
+    },
+    {
+      "day_of_week": "SATURDAY",
+      "period_number": 1
+    },
+    {
+      "day_of_week": "SATURDAY",
+      "period_number": 2
+    },
+    {
+      "day_of_week": "SATURDAY",
+      "period_number": 3
+    },
+    {
+      "day_of_week": "SATURDAY",
+      "period_number": 4
+    }
+  ],
+  "sections": [
+    {
+      "id": "sec_A",
+      "stream_id": "str_BCA",
+      "year_number": 1,
+      "label": "A",
+      "free_periods_per_week": 3
+    },
+    {
+      "id": "sec_B",
+      "stream_id": "str_BCA",
+      "year_number": 1,
+      "label": "B",
+      "free_periods_per_week": 3
+    }
+  ],
+  "offerings": [
+    {
+      "id": "off_A_maths",
+      "section_id": "sec_A",
+      "subject_id": "subj_maths",
+      "subject_kind": "THEORY",
+      "theory_periods_per_week": 5,
+      "lab_periods_per_week": 0,
+      "pinned_teacher_id": "t_alice"
+    },
+    {
+      "id": "off_A_english",
+      "section_id": "sec_A",
+      "subject_id": "subj_english",
+      "subject_kind": "THEORY",
+      "theory_periods_per_week": 5,
+      "lab_periods_per_week": 0,
+      "pinned_teacher_id": "t_bob"
+    },
+    {
+      "id": "off_A_computing",
+      "section_id": "sec_A",
+      "subject_id": "subj_computing",
+      "subject_kind": "LAB",
+      "theory_periods_per_week": 0,
+      "lab_periods_per_week": 2,
+      "pinned_teacher_id": "t_carol",
+      "pinned_lab_room_id": "room_lab1"
+    },
+    {
+      "id": "off_A_physics",
+      "section_id": "sec_A",
+      "subject_id": "subj_physics",
+      "subject_kind": "COMBINED",
+      "theory_periods_per_week": 3,
+      "lab_periods_per_week": 2,
+      "pinned_teacher_id": "t_bob",
+      "pinned_lab_room_id": "room_lab1"
+    },
+    {
+      "id": "off_A_stats",
+      "section_id": "sec_A",
+      "subject_id": "subj_stats",
+      "subject_kind": "THEORY",
+      "theory_periods_per_week": 5,
+      "lab_periods_per_week": 0,
+      "pinned_teacher_id": "t_alice"
+    },
+    {
+      "id": "off_A_psych",
+      "section_id": "sec_A",
+      "subject_id": "subj_psych",
+      "subject_kind": "THEORY",
+      "theory_periods_per_week": 2,
+      "lab_periods_per_week": 0,
+      "pinned_teacher_id": "t_carol"
+    },
+    {
+      "id": "off_A_history",
+      "section_id": "sec_A",
+      "subject_id": "subj_history",
+      "subject_kind": "THEORY",
+      "theory_periods_per_week": 2,
+      "lab_periods_per_week": 0,
+      "pinned_teacher_id": "t_carol"
+    },
+    {
+      "id": "off_B_maths",
+      "section_id": "sec_B",
+      "subject_id": "subj_maths",
+      "subject_kind": "THEORY",
+      "theory_periods_per_week": 5,
+      "lab_periods_per_week": 0,
+      "pinned_teacher_id": "t_alice"
+    },
+    {
+      "id": "off_B_english",
+      "section_id": "sec_B",
+      "subject_id": "subj_english",
+      "subject_kind": "THEORY",
+      "theory_periods_per_week": 5,
+      "lab_periods_per_week": 0,
+      "pinned_teacher_id": "t_bob"
+    },
+    {
+      "id": "off_B_computing",
+      "section_id": "sec_B",
+      "subject_id": "subj_computing",
+      "subject_kind": "LAB",
+      "theory_periods_per_week": 0,
+      "lab_periods_per_week": 2,
+      "pinned_teacher_id": "t_carol",
+      "pinned_lab_room_id": "room_lab1"
+    },
+    {
+      "id": "off_B_physics",
+      "section_id": "sec_B",
+      "subject_id": "subj_physics",
+      "subject_kind": "COMBINED",
+      "theory_periods_per_week": 3,
+      "lab_periods_per_week": 2,
+      "pinned_teacher_id": "t_bob",
+      "pinned_lab_room_id": "room_lab1"
+    },
+    {
+      "id": "off_B_stats",
+      "section_id": "sec_B",
+      "subject_id": "subj_stats",
+      "subject_kind": "THEORY",
+      "theory_periods_per_week": 5,
+      "lab_periods_per_week": 0,
+      "pinned_teacher_id": "t_alice"
+    },
+    {
+      "id": "off_B_psych",
+      "section_id": "sec_B",
+      "subject_id": "subj_psych",
+      "subject_kind": "THEORY",
+      "theory_periods_per_week": 2,
+      "lab_periods_per_week": 0,
+      "pinned_teacher_id": "t_carol"
+    },
+    {
+      "id": "off_B_history",
+      "section_id": "sec_B",
+      "subject_id": "subj_history",
+      "subject_kind": "THEORY",
+      "theory_periods_per_week": 2,
+      "lab_periods_per_week": 0,
+      "pinned_teacher_id": "t_carol"
+    }
+  ],
+  "teachers": [
+    {
+      "id": "t_alice",
+      "stream_ids": [
+        "str_BCA"
+      ],
+      "max_periods_per_week": 24,
+      "max_classes_per_day": 5,
+      "max_consecutive_periods": 3,
+      "specializations": [
+        {
+          "subject_id": "subj_maths",
+          "tier": "PRIMARY"
+        },
+        {
+          "subject_id": "subj_stats",
+          "tier": "PRIMARY"
+        }
+      ]
+    },
+    {
+      "id": "t_bob",
+      "stream_ids": [
+        "str_BCA"
+      ],
+      "max_periods_per_week": 24,
+      "max_classes_per_day": 5,
+      "max_consecutive_periods": 3,
+      "specializations": [
+        {
+          "subject_id": "subj_english",
+          "tier": "PRIMARY"
+        },
+        {
+          "subject_id": "subj_physics",
+          "tier": "PRIMARY"
+        }
+      ]
+    },
+    {
+      "id": "t_carol",
+      "stream_ids": [
+        "str_BCA"
+      ],
+      "max_periods_per_week": 24,
+      "max_classes_per_day": 5,
+      "max_consecutive_periods": 3,
+      "specializations": [
+        {
+          "subject_id": "subj_computing",
+          "tier": "PRIMARY"
+        },
+        {
+          "subject_id": "subj_psych",
+          "tier": "PRIMARY"
+        },
+        {
+          "subject_id": "subj_history",
+          "tier": "PRIMARY"
+        }
+      ]
+    }
+  ],
+  "time_limit_seconds": 30,
+  "num_workers": 2
+}

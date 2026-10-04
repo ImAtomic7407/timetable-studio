@@ -1,0 +1,881 @@
+// ============================================================================
+// College Timetable System — database schema
+//
+// Design philosophy: constraints are DATA, not code, in three layers —
+//   1. Rule catalog   (ConstraintRule)  — code-defined constraint *types*.
+//   2. Configuration  (ConstraintConfig) — parameters per rule, with `notes`
+//      so any override (including "favoritism") is visible plain data.
+//   3. Admin UI (thin CRUD over layer 2, not in this file).
+//
+// A deliberate lesson from cover-system/AUDIT.md finding F8: never hardcode
+// day-of-week or period timing. `DayOfWeek` enum and `PeriodSlot` rows exist
+// specifically so a differently-shaped week (Sat = 4 periods vs Mon-Fri = 5)
+// or a schedule tweak is data, not code.
+//
+// Domain revision 2026-09-01: reshaped after user clarified real requirements
+// (subjects scoped per stream/year, THEORY/LAB/COMBINED types, primary vs
+// secondary teacher specialization, pinned section-to-lab rooms, free-period
+// placement rules, weekly + semester subject quotas, teacher fair-load and
+// staggered-break soft constraints). Superseded models were removed in that
+// revision, not deprecated in place, because no migration or app code depends
+// on them yet — cleanest possible starting shape for the real domain.
+// ============================================================================
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ----------------------------------------------------------------------------
+// Academic structure: Stream -> (Year) -> Section
+// ----------------------------------------------------------------------------
+
+/// A degree program (BCA, BBA, B.Com, BMC, B.Stat, ...). Each stream is a
+/// 3-year UG program here, but `durationYears` is stored rather than assumed.
+model Stream {
+  id            String @id @default(cuid())
+  code          String @unique // e.g. "BCA"
+  name          String
+  durationYears Int    @default(3)
+
+  sections           Section[]
+  subjects           Subject[]
+  teacherAssignments TeacherStreamAssignment[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+/// One physical class of students: a stream + year + label (e.g. BCA/2/A).
+/// `freePeriodsPerWeek` defaults to 3 (college-wide rule) but is stored per
+/// section so a legitimate exception is an admin-UI edit, not a code change.
+model Section {
+  id                 String @id @default(cuid())
+  streamId           String
+  stream             Stream @relation(fields: [streamId], references: [id])
+  yearNumber         Int // 1..stream.durationYears; enforced in app layer
+  label              String // "A", "B", ...
+  freePeriodsPerWeek Int    @default(3)
+
+  offerings      SectionSubjectOffering[]
+  labAssignments SectionLabAssignment[]
+  scheduleSlots  ScheduleSlot[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([streamId, yearNumber, label])
+}
+
+// ----------------------------------------------------------------------------
+// Subjects (per-stream-and-year, with theory/lab/combined shape)
+// ----------------------------------------------------------------------------
+
+/// The three shapes a subject can take. COMBINED subjects have BOTH a theory
+/// weekly count AND a lab weekly count, taught by the SAME teacher (user
+/// decision 2026-09-01) — so `Subject` carries `theoryPeriodsPerWeek` and
+/// `labPeriodsPerWeek` together, no separate row for the two components.
+enum SubjectKind {
+  THEORY
+  LAB
+  COMBINED
+}
+
+/// A subject as offered by (stream, year). Deliberately NOT a shared catalog:
+/// "Discrete Mathematics for BCA year 2" is its OWN row, distinct from any
+/// same-named subject in BBA — user's call, because syllabi and load can
+/// differ across streams even under the same name. Sections within the same
+/// (stream, year) usually take the same subject, but per-section overrides
+/// live in `SectionSubjectOffering`.
+model Subject {
+  id       String      @id @default(cuid())
+  streamId String
+  stream   Stream      @relation(fields: [streamId], references: [id])
+  year     Int // which year of that stream this subject belongs to
+  code     String // e.g. "BCA201" — unique WITHIN (stream, year), not globally
+  name     String
+  kind     SubjectKind
+
+  // Weekly period counts. For THEORY: only theoryPeriodsPerWeek is meaningful.
+  // For LAB: only labPeriodsPerWeek. For COMBINED: both, and the solver
+  // schedules both under the same teacher for the same section.
+  theoryPeriodsPerWeek Int @default(0)
+  labPeriodsPerWeek    Int @default(0)
+
+  // Semester-wide total cap (~6 months). Weekly quota multiplied by weeks
+  // roughly matches this, but the semester count is the authoritative cap —
+  // holidays, exam weeks, and cancellations mean weekly * 26 usually
+  // over-counts. Stored so an admin can set it directly.
+  semesterTotalPeriods Int?
+
+  // Room-type requirement for the LAB component (if any). THEORY defaults to
+  // any classroom; lab-capable subjects use SectionLabAssignment to pin the
+  // specific lab room per section.
+  requiredLabRoomType RoomType?
+
+  // Optional free-text: why this subject is shaped this way (e.g. "extra
+  // subject — only 2/wk, low priority in objective").
+  notes String?
+
+  offerings     SectionSubjectOffering[]
+  eligibilities TeacherSubjectSpecialization[]
+
+  createdAt             DateTime               @default(now())
+  updatedAt             DateTime               @updatedAt
+  sectionLabAssignments SectionLabAssignment[]
+
+  @@unique([streamId, year, code])
+}
+
+/// The link between a Section and one of its year's Subjects. Exists per
+/// section rather than per (stream, year) because a section CAN override the
+/// weekly counts if legitimately needed (e.g. an elective only some sections
+/// take, or a heavier maths load for one section). NULL overrides mean "use
+/// the Subject's default counts".
+model SectionSubjectOffering {
+  id        String  @id @default(cuid())
+  sectionId String
+  section   Section @relation(fields: [sectionId], references: [id])
+  subjectId String
+  subject   Subject @relation(fields: [subjectId], references: [id])
+
+  theoryPeriodsPerWeekOverride Int?
+  labPeriodsPerWeekOverride    Int?
+  semesterTotalOverride        Int?
+
+  // Optional pinned teacher for this offering — otherwise the solver picks
+  // among teachers with a TeacherSubjectSpecialization matching the subject
+  // (preferring PRIMARY over SECONDARY).
+  pinnedTeacherId String?
+  pinnedTeacher   Teacher? @relation(fields: [pinnedTeacherId], references: [id])
+
+  notes String?
+
+  scheduleSlots ScheduleSlot[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([sectionId, subjectId])
+}
+
+// ----------------------------------------------------------------------------
+// Rooms and section-to-lab pinning
+// ----------------------------------------------------------------------------
+
+enum RoomType {
+  CLASSROOM
+  COMPUTER_LAB
+  SCIENCE_LAB
+  SEMINAR_HALL
+}
+
+/// A physical room. Approx one lab per 5 classrooms in this college, but the
+/// solver doesn't enforce that ratio — it's just how the building is set up.
+/// What the solver DOES enforce is the pinned lab assignments in
+/// `SectionLabAssignment`.
+model Room {
+  id       String   @id @default(cuid())
+  name     String   @unique // "Room 204", "Lab 3"
+  type     RoomType
+  capacity Int?
+
+  labAssignments SectionLabAssignment[]
+  scheduleSlots  ScheduleSlot[]
+}
+
+/// Fixed room-to-lab pinning: "Section X, when it takes Chemistry Lab, ALWAYS
+/// uses Lab 3 for the whole semester". User decision 2026-09-01. This is a
+/// data row per (section, subject) rather than the solver picking a lab from
+/// a pool — different sections have entirely different timetables, so they
+/// can share the same lab over the semester without collision as long as the
+/// solver respects the pinning and doesn't double-book the room.
+///
+/// The subject here MUST have SubjectKind LAB or COMBINED, and its
+/// requiredLabRoomType must match the room's type. Both are checked in
+/// application code (Prisma cannot express a conditional cross-row check).
+model SectionLabAssignment {
+  id        String  @id @default(cuid())
+  sectionId String
+  section   Section @relation(fields: [sectionId], references: [id])
+  subjectId String
+  subject   Subject @relation(fields: [subjectId], references: [id])
+  roomId    String
+  room      Room    @relation(fields: [roomId], references: [id])
+
+  createdAt DateTime @default(now())
+
+  @@unique([sectionId, subjectId])
+}
+
+// ----------------------------------------------------------------------------
+// Teachers
+// ----------------------------------------------------------------------------
+
+enum Designation {
+  FACULTY
+  HOD
+  DEAN
+  VP
+}
+
+enum EmploymentType {
+  FULL_TIME
+  PART_TIME
+  GUEST
+}
+
+/// A teacher and their hard load limits. Preferences (preferred time of day,
+/// gap tolerance, cross-stream willingness) live in ConstraintConfig scoped
+/// to this teacher — not as columns here — so the same rule can be tuned
+/// per-teacher without a schema change.
+model Teacher {
+  id             String         @id @default(cuid())
+  employeeCode   String         @unique
+  name           String
+  designation    Designation    @default(FACULTY)
+  employmentType EmploymentType @default(FULL_TIME)
+
+  // Hard weekly cap on total teaching periods. Daily distribution is a SOFT
+  // fairness constraint (see ConstraintRule seed: `daily_load_evenness`) —
+  // enforcing a hard daily minimum instead was considered but rejected
+  // (2026-09-01): it fights the solver on legitimate light days, and the
+  // real intent — "don't dump all load on Mon-Wed" — is exactly what a
+  // stddev-style soft penalty captures without brittleness.
+  maxPeriodsPerWeek Int @default(24)
+  maxClassesPerDay  Int @default(5)
+
+  // Consecutive-period hard cap. Default 3 per user's college-wide rule; can
+  // be reduced per teacher.
+  maxConsecutivePeriods Int @default(3)
+
+  streamAssignments      TeacherStreamAssignment[]
+  subjectSpecializations TeacherSubjectSpecialization[]
+  availabilityBlocks     TeacherAvailability[]
+  pinnedOfferings        SectionSubjectOffering[]
+  scheduleSlots          ScheduleSlot[]
+
+  // Optional login account for this teacher. A Teacher is curriculum data; a
+  // User is a login. They are linked (one account per teacher, at most) but
+  // kept separate so a teacher can exist with no account, and an account
+  // (dev, registrar) can exist with no teacher.
+  userAccount User?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+/// Which stream(s) a teacher belongs to. isPrimary marks their home stream;
+/// mixed-faculty teachers have multiple rows.
+model TeacherStreamAssignment {
+  id        String  @id @default(cuid())
+  teacherId String
+  teacher   Teacher @relation(fields: [teacherId], references: [id])
+  streamId  String
+  stream    Stream  @relation(fields: [streamId], references: [id])
+  isPrimary Boolean @default(true)
+
+  @@unique([teacherId, streamId])
+}
+
+/// Subject-teaching capability with primary/secondary tiering. A teacher can
+/// have multiple PRIMARY subjects (their real specialization) and multiple
+/// SECONDARY (they can teach it, but the solver should prefer PRIMARY teachers
+/// first; SECONDARY is a fallback with a soft penalty).
+enum SpecializationTier {
+  PRIMARY
+  SECONDARY
+}
+
+model TeacherSubjectSpecialization {
+  id        String             @id @default(cuid())
+  teacherId String
+  teacher   Teacher            @relation(fields: [teacherId], references: [id])
+  subjectId String
+  subject   Subject            @relation(fields: [subjectId], references: [id])
+  tier      SpecializationTier
+
+  @@unique([teacherId, subjectId])
+}
+
+/// Hard blocks: a teacher cannot be scheduled at all in this (day, period).
+/// periodNumber null = whole day blocked. Kept as its own table rather than a
+/// ConstraintConfig row because it's read every solver call per teacher —
+/// plain indexed data is simpler and faster than filtering JSON params, and
+/// maps directly to a calendar-style admin UI.
+model TeacherAvailability {
+  id           String    @id @default(cuid())
+  teacherId    String
+  teacher      Teacher   @relation(fields: [teacherId], references: [id])
+  dayOfWeek    DayOfWeek
+  periodNumber Int?
+  reason       String?
+
+  createdAt DateTime @default(now())
+
+  @@unique([teacherId, dayOfWeek, periodNumber])
+}
+
+// ----------------------------------------------------------------------------
+// Timing grid, constraint catalog, constraint config
+// ----------------------------------------------------------------------------
+
+enum DayOfWeek {
+  MONDAY
+  TUESDAY
+  WEDNESDAY
+  THURSDAY
+  FRIDAY
+  SATURDAY
+}
+
+/// (day, period) grid with wall-clock times. Sat has 4 rows (P1-P4); Mon-Fri
+/// have 5 rows (P1-P5). Stored as data so a schedule change is an admin edit,
+/// not a code change (direct lesson from cover-system's AUDIT.md finding F8).
+model PeriodSlot {
+  id           String    @id @default(cuid())
+  dayOfWeek    DayOfWeek
+  periodNumber Int
+  startTime    String // "HH:MM", 24h
+  endTime      String
+
+  @@unique([dayOfWeek, periodNumber])
+}
+
+/// Layer 1 of the constraints-as-data design. One row per constraint TYPE
+/// that a function in the solver code knows how to apply. Seeded by the
+/// codebase; new types require a real code change, by design.
+///
+/// The catalog we intend to seed (2026-09-01):
+///   teacher_clash           (hard) — teacher not in two places at once
+///   section_clash           (hard) — section not in two subjects at once
+///   room_clash              (hard) — room not double-booked
+///   pinned_lab_room         (hard) — lab subjects use their SectionLabAssignment room
+///   subject_weekly_quota    (hard) — each SectionSubjectOffering gets its exact weekly count
+///   subject_semester_cap    (hard) — semester total not exceeded
+///   teacher_weekly_cap      (hard) — teacher.maxPeriodsPerWeek not exceeded
+///   teacher_daily_cap       (hard) — teacher.maxClassesPerDay not exceeded
+///   teacher_availability    (hard) — respect TeacherAvailability blocks
+///   teacher_eligibility     (hard) — only teachers with a matching Specialization
+///   max_consecutive         (hard) — teacher.maxConsecutivePeriods (default 3)
+///   combined_same_teacher   (hard) — theory + lab of one COMBINED subject: same teacher
+///   free_period_per_day_max (hard) — a section has AT MOST one free period per day
+///   free_period_not_first   (hard) — a section's free period cannot be P1
+///   free_period_prefer_last (soft) — prefer free period as the last period of the day
+///   specialization_primary  (soft) — prefer PRIMARY over SECONDARY teachers
+///   daily_load_evenness     (soft) — penalize uneven distribution of teacher's weekly load across days
+///   staggered_teacher_breaks (soft) — penalize many teachers going free in the same period
+///   teacher_preferred_slot  (soft) — per-teacher preferred time of day (params)
+model ConstraintRule {
+  id              String  @id @default(cuid())
+  key             String  @unique
+  description     String
+  isHardByDefault Boolean
+  defaultWeight   Int?
+
+  configs ConstraintConfig[]
+
+  createdAt DateTime @default(now())
+}
+
+enum ConstraintScope {
+  GLOBAL
+  TEACHER
+  SUBJECT
+  SECTION
+  STREAM
+}
+
+/// Layer 2. One row = one active instance of a rule, optionally scoped. The
+/// `notes` field is the project's stated goal made concrete: overrides
+/// (including "favoritism") should be self-explaining data, not hidden code.
+///
+/// scopeId's referential integrity to a real Teacher/Subject/Section/Stream
+/// row matching `scope` is enforced in application code — Prisma has no
+/// polymorphic FK. Covered in docs/schema-design.md as a known trade-off.
+model ConstraintConfig {
+  id      String          @id @default(cuid())
+  ruleId  String
+  rule    ConstraintRule  @relation(fields: [ruleId], references: [id])
+  scope   ConstraintScope @default(GLOBAL)
+  scopeId String? // null when scope = GLOBAL
+
+  isHard Boolean
+  weight Int?
+  params Json?
+  notes  String?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([ruleId, scope, scopeId])
+}
+
+// ----------------------------------------------------------------------------
+// Generated timetables
+// ----------------------------------------------------------------------------
+
+enum TimetableRunStatus {
+  DRAFT
+  SOLVING
+  COMPLETE
+  FAILED
+  PUBLISHED
+  ARCHIVED
+}
+
+/// One solver run. Every regenerate creates a NEW run — never overwrites
+/// slots in place — so past timetables stay inspectable and a bad regenerate
+/// can't destroy the last good one. `solverParamsSnapshot` freezes which
+/// ConstraintConfig rows (and weights) were active at solve time, so config
+/// changes after the fact don't silently rewrite history.
+///
+/// Only one run at a time should have status = PUBLISHED; enforced via a
+/// partial unique index in a follow-up raw-SQL migration (schema.prisma
+/// cannot express `WHERE status = 'PUBLISHED'`). See docs/schema-design.md.
+model TimetableRun {
+  id                   String             @id @default(cuid())
+  label                String?
+  status               TimetableRunStatus @default(DRAFT)
+  objectiveScore       Json? // per-rule breakdown, not just a single number
+  solverParamsSnapshot Json?
+
+  scheduleSlots ScheduleSlot[]
+
+  createdAt   DateTime  @default(now())
+  completedAt DateTime?
+}
+
+/// One (section, offering, teacher, day, period) assignment within a run.
+/// `component` distinguishes THEORY vs LAB when the offering's subject is
+/// COMBINED (null for pure THEORY or LAB subjects). Room is nullable at the
+/// slot level: a lab slot's room is authoritatively determined by the
+/// section+subject via SectionLabAssignment (denormalized into `roomId` here
+/// for query convenience), a theory slot's room may or may not be assigned
+/// depending on whether room-scheduling is enabled in this solver pass.
+///
+/// The two DB-level uniques below are a safety net for the two hardest
+/// hard-constraints — enforced by the solver too, but the database refuses
+/// to store a corrupt result even if solver code has a bug.
+model ScheduleSlot {
+  id             String                 @id @default(cuid())
+  timetableRunId String
+  timetableRun   TimetableRun           @relation(fields: [timetableRunId], references: [id])
+  sectionId      String
+  section        Section                @relation(fields: [sectionId], references: [id])
+  offeringId     String
+  offering       SectionSubjectOffering @relation(fields: [offeringId], references: [id])
+  teacherId      String
+  teacher        Teacher                @relation(fields: [teacherId], references: [id])
+  roomId         String?
+  room           Room?                  @relation(fields: [roomId], references: [id])
+  dayOfWeek      DayOfWeek
+  periodNumber   Int
+  component      SubjectComponent? // null unless offering.subject.kind == COMBINED
+
+  createdAt DateTime @default(now())
+
+  @@unique([timetableRunId, sectionId, dayOfWeek, periodNumber], name: "no_section_double_book")
+  @@unique([timetableRunId, teacherId, dayOfWeek, periodNumber], name: "no_teacher_double_book")
+}
+
+/// Which half of a COMBINED subject a ScheduleSlot represents. Null for
+/// pure-THEORY or pure-LAB subjects (their kind alone is the answer).
+enum SubjectComponent {
+  THEORY
+  LAB
+}
+
+// ============================================================================
+// Authentication, roles & access control (added 2026-09-04)
+//
+// Access is DATA, exactly like constraints are:
+//   1. Permission   — the code-owned CATALOG of capabilities the code checks.
+//                     Seeded, like ConstraintRule. A new capability is a real
+//                     code change (a route must reference its key), by design.
+//   2. Role         — DYNAMIC. The dev creates/renames/deletes roles and picks
+//                     which permissions each holds (RolePermission). Supersedes
+//                     the earlier "three fixed roles" decision (user, 2026-09-04)
+//                     — dev/registrar/teacher are now just seeded defaults, not
+//                     a hardcoded enum.
+//   3. User         — a login, in exactly one role.
+//
+// Sessions are DB-backed opaque tokens (revocable, impersonation is auditable);
+// the raw token is never stored — only its SHA-256 hash. Password hashes are
+// bcrypt. Every security-relevant action is recorded in AuditLog.
+// ============================================================================
+
+/// Layer 1: the capability catalog. Code-owned and seeded — each `key` is a
+/// string the HTTP layer checks with requirePermission(). `category` only
+/// groups the catalog for the management UI.
+model Permission {
+  key         String @id // e.g. "streams.write", "users.manage"
+  description String
+  category    String // "Setup", "Administration", ...
+
+  roles RolePermission[]
+
+  createdAt DateTime @default(now())
+}
+
+/// Layer 2: a role is a named bundle of permissions. Fully dynamic — the dev
+/// owns the set. `isSystem` protects a role from deletion and from being
+/// stripped of the permissions that keep an administrator able to log in and
+/// manage access (there must always be a way back in). Only `dev` is seeded
+/// as system.
+model Role {
+  id          String  @id @default(cuid())
+  key         String  @unique // stable machine name, e.g. "dev"
+  name        String // human label, e.g. "Developer"
+  description String?
+  isSystem    Boolean @default(false)
+
+  permissions RolePermission[]
+  users       User[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+/// Join: which permissions a role holds. Deleting either side cascades the
+/// link (a removed permission or role leaves no dangling grant).
+model RolePermission {
+  roleId        String
+  role          Role       @relation(fields: [roleId], references: [id], onDelete: Cascade)
+  permissionKey String
+  permission    Permission @relation(fields: [permissionKey], references: [key], onDelete: Cascade)
+
+  @@id([roleId, permissionKey])
+}
+
+/// A login account, in exactly one role. `passwordHash` is bcrypt. `teacherId`
+/// optionally links this account to a Teacher row (one account per teacher);
+/// dev/registrar accounts have none. Deactivating (isActive=false) blocks login
+/// without deleting history the audit log or timetables may reference.
+model User {
+  id           String  @id @default(cuid())
+  username     String  @unique
+  name         String
+  passwordHash String
+  roleId       String
+  role         Role    @relation(fields: [roleId], references: [id])
+  isActive     Boolean @default(true)
+
+  teacherId String?  @unique
+  teacher   Teacher? @relation(fields: [teacherId], references: [id])
+
+  sessions Session[]
+  qrCredentials QrCredential[]
+  notifications Notification[]
+  messageThread Message[] @relation("MessageThread")
+  messagesSent  Message[] @relation("MessageAuthor")
+
+  lastLoginAt DateTime?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+}
+
+/// One active login. The opaque token handed to the client is random; only its
+/// SHA-256 hash is stored here, so a leaked database yields no usable tokens.
+/// `actorUserId` is set when a dev is impersonating: the session authenticates
+/// AS `user`, but the audit trail knows who really acted. A session is dead once
+/// `revokedAt` is set or `expiresAt` has passed.
+model Session {
+  id        String @id @default(cuid())
+  tokenHash String @unique
+  userId    String
+  user      User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  // Non-null only for impersonation sessions: the dev who started it.
+  actorUserId String?
+
+  expiresAt  DateTime
+  revokedAt  DateTime?
+  createdAt  DateTime  @default(now())
+  lastSeenAt DateTime  @default(now())
+
+  @@index([userId])
+}
+
+/// Append-only security trail. `actorUserId` is nullable so a failed login (no
+/// known user) and system actions can still be recorded. Nothing here is a
+/// foreign key on purpose — the log must survive deletion of the rows it
+/// describes.
+model AuditLog {
+  id          String  @id @default(cuid())
+  action      String // "login", "login_failed", "password_reset", "impersonate_start", "role_update", ...
+  actorUserId String? // who did it (the real actor, even under impersonation)
+  targetType  String? // "user", "role", ...
+  targetId    String?
+  detail      Json?
+
+  createdAt DateTime @default(now())
+
+  @@index([createdAt])
+  @@index([action])
+}
+
+/// A person's QR sign-in credential. The QR image encodes `CTS1:<id>.<secret>`;
+/// only SHA-256(secret) is stored, so a leaked database yields no usable codes.
+/// One live credential per user: re-issuing revokes the previous one, which is
+/// how a lost ID card is handled.
+model QrCredential {
+  id         String  @id @default(cuid())
+  userId     String
+  user       User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  secretHash String  @unique
+  /// Hash of the short code printed under the QR, for typing in by hand.
+  /// Null on cards issued before card codes existed.
+  codeHash   String? @unique
+
+  issuedByUserId String?
+  revokedAt      DateTime?
+  lastUsedAt     DateTime?
+
+  createdAt DateTime @default(now())
+
+  @@index([userId])
+}
+
+// ----------------------------------------------------------------------------
+// Timetables as documents (added Brief 05)
+// ----------------------------------------------------------------------------
+
+enum TimetableStage {
+  DRAFT
+  FINALIZED
+  PUBLISHED
+  ARCHIVED
+}
+
+model Timetable {
+  id              String         @id @default(cuid())
+  name            String
+  note            String         @default("")
+  stage           TimetableStage @default(DRAFT)
+  cells           Json           // Record<CellKey, Cell>
+  config          Json           // TimetableConfig (includes grid)
+  basedOnId       String?
+  basedOnName     String?
+  configFromId    String?
+  configFromName  String?
+  lastGeneration  Json?
+  createdByUserId String?
+  createdByName   String
+  version         Int            @default(1)
+  createdAt       DateTime       @default(now())
+  updatedAt       DateTime       @updatedAt
+  generations     GenerationRun[]
+
+  @@index([stage])
+}
+
+enum GenerationStatus {
+  RUNNING
+  SUCCEEDED
+  FAILED
+}
+
+model GenerationRun {
+  id          String           @id @default(cuid())
+  timetableId String
+  timetable   Timetable        @relation(fields: [timetableId], references: [id], onDelete: Cascade)
+  status      GenerationStatus @default(RUNNING)
+  input       Json
+  output      Json?
+  error       String?
+  startedById String?
+  startedAt   DateTime         @default(now())
+  finishedAt  DateTime?
+
+  @@index([timetableId, startedAt])
+}
+
+// ----------------------------------------------------------------------------
+// Teacher attendance (added 2026-09-19)
+//
+// Teachers here are the published timetable's teachers, named by their id in
+// that timetable (`teacherKey`, e.g. "ms-sara"): that is who has classes to
+// cover. Dates are the college's local calendar day, "YYYY-MM-DD". A teacher
+// with no mark for a day is not in — absent until they scan.
+// ----------------------------------------------------------------------------
+
+enum AttendanceStatus {
+  ON_TIME
+  LATE
+  HALF_DAY
+  ON_LEAVE
+}
+
+enum AttendanceMethod {
+  SCAN
+  TYPED_CODE
+  BY_HAND
+}
+
+/// The standing times, one row ("default"). "HH:MM", 24-hour.
+model AttendanceSettings {
+  id              String   @id @default("default")
+  onTimeUntil     String   @default("09:00")
+  halfDayAfter    String   @default("11:40")
+  updatedByUserId String?
+  updatedAt       DateTime @updatedAt
+}
+
+/// A day whose times were changed for that day only.
+model AttendanceDay {
+  date            String   @id
+  onTimeUntil     String?
+  halfDayAfter    String?
+  updatedByUserId String?
+  updatedAt       DateTime @updatedAt
+}
+
+/// One teacher's arrival on one day. At most one per teacher per day — a
+/// second scan changes nothing.
+model AttendanceMark {
+  id             String           @id @default(cuid())
+  date           String
+  teacherKey     String
+  teacherName    String
+  status         AttendanceStatus
+  arrivedAt      DateTime?
+  minutesLate    Int              @default(0)
+  method         AttendanceMethod
+  markedByUserId String?
+  note           String           @default("")
+  createdAt      DateTime         @default(now())
+  updatedAt      DateTime         @updatedAt
+
+  @@unique([date, teacherKey])
+  @@index([date])
+}
+
+// ----------------------------------------------------------------------------
+// Leave and notifications (added 2026-09-19)
+// ----------------------------------------------------------------------------
+
+enum LeavePart {
+  FULL
+  FIRST_HALF
+  SECOND_HALF
+}
+
+enum LeaveStatus {
+  PENDING
+  APPROVED
+  DECLINED
+  CANCELLED
+}
+
+/// Leave for one teacher over a run of days. A teacher's own request waits
+/// for the registrar; leave the registrar adds is approved at once. A half
+/// (first or second) is for a single day. Approved leave shows the teacher as
+/// on leave in attendance and puts their classes into needing cover.
+model LeaveRequest {
+  id                String      @id @default(cuid())
+  teacherKey        String
+  teacherName       String
+  fromDate          String
+  toDate            String
+  part              LeavePart   @default(FULL)
+  reason            String      @default("")
+  status            LeaveStatus
+  requestedByUserId String?
+  decidedByUserId   String?
+  decidedAt         DateTime?
+  decisionNote      String      @default("")
+  createdAt         DateTime    @default(now())
+  updatedAt         DateTime    @updatedAt
+
+  @@index([teacherKey, fromDate])
+  @@index([status])
+}
+
+/// Something one person should know: a leave request waiting, an answer, a
+/// cover to take. `link` is the app page it concerns.
+model Notification {
+  id        String    @id @default(cuid())
+  userId    String
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  kind      String
+  title     String
+  body      String    @default("")
+  link      String?
+  /// What it is about (e.g. a leave request id), so it can be settled for everyone.
+  subjectId String?
+  readAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  @@index([userId, createdAt])
+  @@index([subjectId])
+}
+
+// ----------------------------------------------------------------------------
+// Cover for absent teachers (added 2026-09-19)
+// ----------------------------------------------------------------------------
+
+/// How cover teachers are ranked, one row ("default"). Each weight is a share;
+/// `heavyAt` is the number of periods from which a teacher's day counts as full.
+model CoverSettings {
+  id              String   @id @default("default")
+  teachesClass    Int      @default(50)
+  workload        Int      @default(25)
+  sameSubject     Int      @default(15)
+  sameStream      Int      @default(10)
+  heavyAt         Int      @default(3)
+  updatedByUserId String?
+  updatedAt       DateTime @updatedAt
+}
+
+/// Who stands in for one class in one period on one day. Released when the
+/// absent teacher arrives before the period begins, or when taken back by hand.
+model CoverAssignment {
+  id               String    @id @default(cuid())
+  date             String
+  period           Int
+  sectionId        String
+  absentKey        String
+  absentName       String
+  coverKey         String
+  coverName        String
+  assignedByUserId String?
+  releasedAt       DateTime?
+  releaseReason    String?
+  /// The cover teacher's reason for asking to be let off (at least a sentence).
+  declineNote      String?
+  declinedAt       DateTime?
+  /// The office's answer: "let_off" (released, to be covered by someone else) or "keep".
+  declineAnswer    String?
+  answeredAt       DateTime?
+  /// When the cover teacher said they will take it (a cover is theirs anyway until they decline).
+  acceptedAt       DateTime?
+  createdAt        DateTime  @default(now())
+
+  @@index([date])
+  @@index([date, absentKey])
+}
+
+/// A line between one teacher and the office. `threadUserId` is the teacher's
+/// account (the conversation), `authorUserId` who wrote it. Covers the teacher
+/// asks to be let off appear here too, with the office's answer.
+model Message {
+  id            String    @id @default(cuid())
+  threadUserId  String
+  thread        User      @relation("MessageThread", fields: [threadUserId], references: [id], onDelete: Cascade)
+  authorUserId  String?
+  author        User?     @relation("MessageAuthor", fields: [authorUserId], references: [id], onDelete: SetNull)
+  /// "text", "cover.accepted", "cover.declined", "cover.answer" or "notice" (written by the system when a cover or leave changes).
+  kind          String    @default("text")
+  body          String
+  coverId       String?
+  teacherReadAt DateTime?
+  officeReadAt  DateTime?
+  createdAt     DateTime  @default(now())
+
+  @@index([threadUserId, createdAt])
+}

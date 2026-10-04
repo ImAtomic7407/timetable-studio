@@ -1,0 +1,21 @@
+__pycache__/
+*.pyc
+.DS_Store
+node_modules/
+venv/
+.venv/
+_to_delete/
+
+# Local-only files
+.env.local
+*.tsbuildinfo
+*.log
+.claude/worktrees/
+backend/.pgdata*/
+backend/logs/
+backend/qr-cards/
+graphify-out/
+.pytest_cache/
+
+# Dev HTTPS certificates (local authority key: never commit)
+app/.certs/

@@ -1,0 +1,45 @@
+# Local dev database for the college timetable generator.
+#
+# One service: Postgres 16 (LTS, matches Prisma 6.x compatibility). Data
+# persists in a named volume so `docker compose down` does NOT wipe it —
+# only `docker compose down -v` does. Bound to 127.0.0.1 only, never the
+# LAN, because this is dev credentials in plaintext and nothing else on
+# your network needs to see it.
+#
+# Usage:
+#   docker compose up -d          # start Postgres in the background
+#   docker compose logs -f db     # tail its logs
+#   docker compose down           # stop it (data preserved)
+#   docker compose down -v        # stop AND destroy the data volume
+#
+# The DATABASE_URL in backend/.env points at this instance:
+#   postgresql://timetable:timetable_dev_password@127.0.0.1:5432/college_timetable
+
+services:
+  db:
+    image: postgres:16-alpine
+    container_name: college-timetable-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: timetable
+      POSTGRES_PASSWORD: timetable_dev_password
+      POSTGRES_DB: college_timetable
+    ports:
+      # Bind to localhost only. Not exposed on your LAN.
+      - "127.0.0.1:5432:5432"
+    volumes:
+      - college_timetable_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      # `pg_isready` succeeds only once Postgres is actually accepting
+      # connections, which is a stronger signal than "container running".
+      # Prisma migrate/seed calls will block on this via `depends_on`
+      # elsewhere if we ever add a worker service.
+      test: ["CMD-SHELL", "pg_isready -U timetable -d college_timetable"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+volumes:
+  college_timetable_pgdata:
+    # Named volume so `docker compose down` preserves data. Only removed
+    # explicitly with `docker compose down -v`.

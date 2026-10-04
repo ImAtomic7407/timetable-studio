@@ -1,0 +1,2584 @@
+{
+  "streams": [
+    {
+      "id": "bca",
+      "code": "BCA",
+      "name": "BCA",
+      "durationYears": 3,
+      "periodsPerDay": 6,
+      "daysPerWeek": 6,
+      "note": ""
+    }
+  ],
+  "sections": [
+    {
+      "id": "BCA-1-A",
+      "name": "BCA 1st sem · A",
+      "program": "BCA",
+      "year": 1,
+      "section": "A",
+      "homeRoomId": "R-401"
+    },
+    {
+      "id": "BCA-1-B",
+      "name": "BCA 1st sem · B",
+      "program": "BCA",
+      "year": 1,
+      "section": "B",
+      "homeRoomId": "R-402"
+    },
+    {
+      "id": "BCA-1-C",
+      "name": "BCA 1st sem · C",
+      "program": "BCA",
+      "year": 1,
+      "section": "C",
+      "homeRoomId": "R-403"
+    },
+    {
+      "id": "BCA-1-D",
+      "name": "BCA 1st sem · D",
+      "program": "BCA",
+      "year": 1,
+      "section": "D",
+      "homeRoomId": "R-404"
+    },
+    {
+      "id": "BCA-2-A",
+      "name": "BCA 3rd sem · A (DS)",
+      "program": "BCA",
+      "year": 2,
+      "section": "A",
+      "homeRoomId": "R-405"
+    },
+    {
+      "id": "BCA-2-B",
+      "name": "BCA 3rd sem · B (AI-ML)",
+      "program": "BCA",
+      "year": 2,
+      "section": "B",
+      "homeRoomId": "R-406"
+    },
+    {
+      "id": "BCA-2-C",
+      "name": "BCA 3rd sem · C (AI-ML)",
+      "program": "BCA",
+      "year": 2,
+      "section": "C",
+      "homeRoomId": "R-407"
+    },
+    {
+      "id": "BCA-2-D",
+      "name": "BCA 3rd sem · D (AI-ML)",
+      "program": "BCA",
+      "year": 2,
+      "section": "D",
+      "homeRoomId": "R-408"
+    },
+    {
+      "id": "BCA-3-A",
+      "name": "BCA 5th sem · A",
+      "program": "BCA",
+      "year": 3,
+      "section": "A",
+      "homeRoomId": "R-409"
+    },
+    {
+      "id": "BCA-3-B",
+      "name": "BCA 5th sem · B",
+      "program": "BCA",
+      "year": 3,
+      "section": "B",
+      "homeRoomId": "R-410"
+    },
+    {
+      "id": "BCA-3-C",
+      "name": "BCA 5th sem · C",
+      "program": "BCA",
+      "year": 3,
+      "section": "C",
+      "homeRoomId": "R-411"
+    }
+  ],
+  "teachers": [
+    {
+      "id": "dr-mohan",
+      "name": "Dr. Mohan Rao",
+      "department": "Computer Science",
+      "email": "mohan@college.edu",
+      "maxPerDay": 4,
+      "maxPerWeek": 24,
+      "unavailable": [],
+      "prefersEarly": false,
+      "note": "",
+      "primarySubjectIds": [
+        "PSTC",
+        "PSTCL",
+        "PY",
+        "PYL"
+      ],
+      "pool": false,
+      "aliases": [
+        "Mohan",
+        "Dr Mohan Rao"
+      ]
+    },
+    {
+      "id": "dr-ravi",
+      "name": "Dr. Ravi Sharma",
+      "department": "Computer Science",
+      "email": "ravi@college.edu",
+      "maxPerDay": 4,
+      "maxPerWeek": 24,
+      "unavailable": [],
+      "prefersEarly": false,
+      "note": "",
+      "primarySubjectIds": [
+        "OS",
+        "OSL",
+        "PY",
+        "PYL",
+        "VBN",
+        "VBNL"
+      ],
+      "pool": false,
+      "aliases": [
+        "ravi",
+        "Ravi Sharma",
+        "Dr Ravi Sharma"
+      ]
+    },
+    {
+      "id": "dr-sunita",
+      "name": "Dr. Sunita Devi",
+      "department": "Computer Science",
+      "email": "sunita@college.edu",
+      "maxPerDay": 4,
+      "maxPerWeek": 24,
+      "unavailable": [],
+      "prefersEarly": false,
+      "note": "",
+      "primarySubjectIds": [
+        "OS",
+        "OSL",
+        "PY",
+        "PYL",
+        "CN"
+      ],
+      "pool": false,
+      "aliases": [
+        "sunita",
+        "Dr Sunita Devi"
+      ]
+    },
+    {
+      "id": "dr-pranav-v",
+      "name": "Dr. Pranav Nair",
+      "department": "Computer Science",
+      "email": "pranav@college.edu",
+      "maxPerDay": 4,
+      "maxPerWeek": 24,
+      "unavailable": [],
+      "prefersEarly": false,
+      "note": "",
+      "primarySubjectIds": [
+        "CN"
+      ],
+      "pool": false,
+      "aliases": [
+        "pranav Nair",
+        "Dr Pranav Nair"
+      ]
+    },
+    {
+      "id": "dr-pradeep",
+      "name": "Dr. Pradeep Iyer",
+      "department": "Computer Science",
+      "email": "pradeep@college.edu",
+      "maxPerDay": 4,
+      "maxPerWeek": 24,
+      "unavailable": [],
+      "prefersEarly": false,
+      "note": "",
+      "primarySubjectIds": [
+        "PSTC",
+        "PSTCL",
+        "DAA",
+        "FENG"
+      ],
+      "pool": false,
+      "aliases": [
+        "pradeep",
+        "Dr Pradeep Iyer"
+      ]
+    },
+    {
+      "id": "ms-vidya",
+      "name": "Ms. Vidya Nair",
+      "department": "Computer Science",
+      "email": "vidya@college.edu",
+      "maxPerDay": 4,
+      "maxPerWeek": 24,
+      "unavailable": [],
+      "prefersEarly": false,
+      "note": "",
+      "primarySubjectIds": [
+        "VBN",
+        "VBNL",
+        "GM",
+        "GML"
+      ],
+      "pool": false,
+      "aliases": [
+        "vidya nair",
+        "Ms Vidya Nair"
+      ]
+    },
+    {
+      "id": "mr-samar",
+      "name": "Mr. Samar Nair",
+      "department": "Computer Science",
+      "email": "samar@college.edu",
+      "maxPerDay": 4,
+      "maxPerWeek": 24,
+      "unavailable": [],
+      "prefersEarly": false,
+      "note": "",
+      "primarySubjectIds": [
+        "DAA",
+        "PY",
+        "PYL",
+        "GM",
+        "GML"
+      ],
+      "pool": false,
+      "aliases": [
+        "samar",
+        "samar nair",
+        "Mr Samar"
+      ]
+    },
+    {
+      "id": "ms-siya",
+      "name": "Ms. Siya",
+      "department": "Computer Science",
+      "email": "siya@college.edu",
+      "maxPerDay": 4,
+      "maxPerWeek": 24,
+      "unavailable": [],
+      "prefersEarly": false,
+      "note": "",
+      "primarySubjectIds": [
+        "RDBMS",
+        "RDBMSL",
+        "FENG",
+        "GM",
+        "GML"
+      ],
+      "pool": false,
+      "aliases": [
+        "siya",
+        "Ms Siya"
+      ]
+    },
+    {
+      "id": "ms-sara",
+      "name": "Ms. Sara",
+      "department": "Computer Science",
+      "email": "sara@college.edu",
+      "maxPerDay": 4,
+      "maxPerWeek": 24,
+      "unavailable": [],
+      "prefersEarly": false,
+      "note": "",
+      "primarySubjectIds": [
+        "PSTC",
+        "PSTCL",
+        "OS",
+        "OSL",
+        "RDBMS",
+        "RDBMSL"
+      ],
+      "pool": false,
+      "aliases": [
+        "Ms Sara",
+        "sara"
+      ]
+    },
+    {
+      "id": "ms-anaya",
+      "name": "Ms. Anaya",
+      "department": "Computer Science",
+      "email": "anaya@college.edu",
+      "maxPerDay": 4,
+      "maxPerWeek": 24,
+      "unavailable": [],
+      "prefersEarly": false,
+      "note": "",
+      "primarySubjectIds": [
+        "PSTC",
+        "PSTCL",
+        "RDBMS",
+        "RDBMSL",
+        "VBN",
+        "VBNL"
+      ],
+      "pool": false,
+      "aliases": [
+        "Ms Anaya",
+        "Ms Anaya",
+        "Anaya"
+      ]
+    },
+    {
+      "id": "mr-rohan",
+      "name": "Mr. Rohan",
+      "department": "Computer Science",
+      "email": "rohan@college.edu",
+      "maxPerDay": 4,
+      "maxPerWeek": 24,
+      "unavailable": [],
+      "prefersEarly": false,
+      "note": "",
+      "primarySubjectIds": [
+        "OS",
+        "OSL",
+        "RDBMS",
+        "RDBMSL"
+      ],
+      "pool": false,
+      "aliases": [
+        "Mr Rohan",
+        "rohan"
+      ]
+    },
+    {
+      "id": "mr-aarav",
+      "name": "Mr. Aarav",
+      "department": "Computer Science",
+      "email": "aarav@college.edu",
+      "maxPerDay": 4,
+      "maxPerWeek": 24,
+      "unavailable": [],
+      "prefersEarly": false,
+      "note": "",
+      "primarySubjectIds": [
+        "MFCS"
+      ],
+      "pool": false,
+      "aliases": [
+        "Aarav"
+      ]
+    },
+    {
+      "id": "fr-joseph",
+      "name": "Fr. Dr. Joseph",
+      "department": "Computer Science",
+      "email": "joseph@college.edu",
+      "maxPerDay": 4,
+      "maxPerWeek": 24,
+      "unavailable": [],
+      "prefersEarly": false,
+      "note": "",
+      "primarySubjectIds": [
+        "CN"
+      ],
+      "pool": false,
+      "aliases": [
+        "Fr Joseph",
+        "Fr Dr Joseph"
+      ]
+    },
+    {
+      "id": "new-teacher-01",
+      "name": "New Teacher01",
+      "department": "Computer Science",
+      "email": "newteacher01@college.edu",
+      "maxPerDay": 4,
+      "maxPerWeek": 24,
+      "unavailable": [],
+      "prefersEarly": false,
+      "note": "",
+      "primarySubjectIds": [
+        "PS"
+      ],
+      "pool": false,
+      "aliases": [
+        "new teacher",
+        "new Teacher"
+      ]
+    },
+    {
+      "id": "pool-english",
+      "name": "English Dept",
+      "department": "Other department",
+      "email": "english@college.edu",
+      "maxPerDay": 99,
+      "maxPerWeek": 999,
+      "unavailable": [],
+      "prefersEarly": false,
+      "note": "",
+      "primarySubjectIds": [
+        "FE"
+      ],
+      "pool": true,
+      "aliases": [
+        "ENG"
+      ]
+    },
+    {
+      "id": "pool-mdc",
+      "name": "MDC Dept",
+      "department": "Other department",
+      "email": "mdc@college.edu",
+      "maxPerDay": 99,
+      "maxPerWeek": 999,
+      "unavailable": [],
+      "prefersEarly": false,
+      "note": "",
+      "primarySubjectIds": [
+        "GSS"
+      ],
+      "pool": true,
+      "aliases": []
+    },
+    {
+      "id": "pool-evs",
+      "name": "EVS Dept",
+      "department": "Other department",
+      "email": "evs@college.edu",
+      "maxPerDay": 99,
+      "maxPerWeek": 999,
+      "unavailable": [],
+      "prefersEarly": false,
+      "note": "",
+      "primarySubjectIds": [
+        "EVS"
+      ],
+      "pool": true,
+      "aliases": []
+    },
+    {
+      "id": "pool-bba",
+      "name": "BBA Dept",
+      "department": "Other department",
+      "email": "bba@college.edu",
+      "maxPerDay": 99,
+      "maxPerWeek": 999,
+      "unavailable": [],
+      "prefersEarly": false,
+      "note": "",
+      "primarySubjectIds": [
+        "OB"
+      ],
+      "pool": true,
+      "aliases": [
+        "BBA"
+      ]
+    },
+    {
+      "id": "pool-hindi",
+      "name": "Hindi Dept",
+      "department": "Other department",
+      "email": "hindi@college.edu",
+      "maxPerDay": 99,
+      "maxPerWeek": 999,
+      "unavailable": [],
+      "prefersEarly": false,
+      "note": "",
+      "primarySubjectIds": [
+        "HIN"
+      ],
+      "pool": true,
+      "aliases": [
+        "BA Arts"
+      ]
+    },
+    {
+      "id": "pool-psychology",
+      "name": "Psychology Dept",
+      "department": "Other department",
+      "email": "psychology@college.edu",
+      "maxPerDay": 99,
+      "maxPerWeek": 999,
+      "unavailable": [],
+      "prefersEarly": false,
+      "note": "",
+      "primarySubjectIds": [
+        "UHV"
+      ],
+      "pool": true,
+      "aliases": [
+        "PSY",
+        "psy"
+      ]
+    },
+    {
+      "id": "pool-commerce",
+      "name": "Commerce Dept",
+      "department": "Other department",
+      "email": "commerce@college.edu",
+      "maxPerDay": 99,
+      "maxPerWeek": 999,
+      "unavailable": [],
+      "prefersEarly": false,
+      "note": "",
+      "primarySubjectIds": [
+        "BAERP"
+      ],
+      "pool": true,
+      "aliases": [
+        "Commerce dept"
+      ]
+    }
+  ],
+  "rooms": [
+    {
+      "id": "R-401",
+      "name": "Room 401",
+      "kind": "room",
+      "capacity": 60,
+      "shared": false
+    },
+    {
+      "id": "R-402",
+      "name": "Room 402",
+      "kind": "room",
+      "capacity": 60,
+      "shared": false
+    },
+    {
+      "id": "R-403",
+      "name": "Room 403",
+      "kind": "room",
+      "capacity": 60,
+      "shared": false
+    },
+    {
+      "id": "R-404",
+      "name": "Room 404",
+      "kind": "room",
+      "capacity": 60,
+      "shared": false
+    },
+    {
+      "id": "R-405",
+      "name": "Room 405",
+      "kind": "room",
+      "capacity": 60,
+      "shared": false
+    },
+    {
+      "id": "R-406",
+      "name": "Room 406",
+      "kind": "room",
+      "capacity": 60,
+      "shared": false
+    },
+    {
+      "id": "R-407",
+      "name": "Room 407",
+      "kind": "room",
+      "capacity": 60,
+      "shared": false
+    },
+    {
+      "id": "R-408",
+      "name": "Room 408",
+      "kind": "room",
+      "capacity": 60,
+      "shared": false
+    },
+    {
+      "id": "R-409",
+      "name": "Room 409",
+      "kind": "room",
+      "capacity": 60,
+      "shared": false
+    },
+    {
+      "id": "R-410",
+      "name": "Room 410",
+      "kind": "room",
+      "capacity": 60,
+      "shared": false
+    },
+    {
+      "id": "R-411",
+      "name": "Room 411",
+      "kind": "room",
+      "capacity": 60,
+      "shared": false
+    },
+    {
+      "id": "LAB-1",
+      "name": "Computer Lab 1",
+      "kind": "lab",
+      "capacity": 40,
+      "shared": false
+    },
+    {
+      "id": "LAB-2",
+      "name": "Computer Lab 2",
+      "kind": "lab",
+      "capacity": 40,
+      "shared": false
+    },
+    {
+      "id": "LAB-3",
+      "name": "Computer Lab 3",
+      "kind": "lab",
+      "capacity": 40,
+      "shared": false
+    },
+    {
+      "id": "LAB-4",
+      "name": "Computer Lab 4",
+      "kind": "lab",
+      "capacity": 40,
+      "shared": false
+    },
+    {
+      "id": "HALL-1",
+      "name": "College Hall",
+      "kind": "hall",
+      "capacity": 400,
+      "shared": true
+    }
+  ],
+  "subjects": [
+    {
+      "id": "PSTC",
+      "name": "Problem Solving Techniques Using C",
+      "code": "PSTC",
+      "kind": "theory",
+      "programs": [
+        "BCA"
+      ],
+      "weeklyCount": 3,
+      "eligibleTeacherIds": [
+        "dr-mohan",
+        "ms-sara",
+        "dr-pradeep",
+        "ms-anaya"
+      ],
+      "credits": 5,
+      "category": "core"
+    },
+    {
+      "id": "PSTCL",
+      "name": "Problem Solving Techniques Using C Lab",
+      "code": "PSTCL",
+      "kind": "lab",
+      "programs": [
+        "BCA"
+      ],
+      "weeklyCount": 4,
+      "eligibleTeacherIds": [
+        "dr-mohan",
+        "ms-sara",
+        "dr-pradeep",
+        "ms-anaya"
+      ],
+      "credits": null,
+      "category": "core"
+    },
+    {
+      "id": "OS",
+      "name": "Operating System",
+      "code": "OS",
+      "kind": "theory",
+      "programs": [
+        "BCA"
+      ],
+      "weeklyCount": 3,
+      "eligibleTeacherIds": [
+        "dr-ravi",
+        "dr-sunita",
+        "ms-sara",
+        "mr-rohan"
+      ],
+      "credits": 4,
+      "category": "core"
+    },
+    {
+      "id": "OSL",
+      "name": "Operating System Lab",
+      "code": "OSL",
+      "kind": "lab",
+      "programs": [
+        "BCA"
+      ],
+      "weeklyCount": 2,
+      "eligibleTeacherIds": [
+        "dr-ravi",
+        "dr-sunita",
+        "ms-sara",
+        "mr-rohan"
+      ],
+      "credits": null,
+      "category": "core"
+    },
+    {
+      "id": "MFCS",
+      "name": "Mathematical Foundation to Computer Science-I",
+      "code": "MFCS",
+      "kind": "theory",
+      "programs": [
+        "BCA"
+      ],
+      "weeklyCount": 5,
+      "eligibleTeacherIds": [
+        "mr-aarav"
+      ],
+      "credits": 4,
+      "category": "core"
+    },
+    {
+      "id": "FE",
+      "name": "Functional English",
+      "code": "FE",
+      "kind": "theory",
+      "programs": [
+        "BCA"
+      ],
+      "weeklyCount": 2,
+      "eligibleTeacherIds": [
+        "pool-english"
+      ],
+      "credits": 2,
+      "category": "pool"
+    },
+    {
+      "id": "GSS",
+      "name": "Gender, Sexuality & Society",
+      "code": "GSS",
+      "kind": "theory",
+      "programs": [
+        "BCA"
+      ],
+      "weeklyCount": 3,
+      "eligibleTeacherIds": [
+        "pool-mdc"
+      ],
+      "credits": 3,
+      "category": "pool"
+    },
+    {
+      "id": "PSY",
+      "name": "Introduction to Psychology",
+      "code": "PSY",
+      "kind": "theory",
+      "programs": [
+        "BCA"
+      ],
+      "weeklyCount": 3,
+      "eligibleTeacherIds": [
+        "pool-psychology"
+      ],
+      "credits": 3,
+      "category": "pool"
+    },
+    {
+      "id": "EVS",
+      "name": "Environmental Studies",
+      "code": "EVS",
+      "kind": "theory",
+      "programs": [
+        "BCA"
+      ],
+      "weeklyCount": 2,
+      "eligibleTeacherIds": [
+        "pool-evs"
+      ],
+      "credits": 2,
+      "category": "pool"
+    },
+    {
+      "id": "RDBMS",
+      "name": "Relational Database Management System",
+      "code": "RDBMS",
+      "kind": "theory",
+      "programs": [
+        "BCA"
+      ],
+      "weeklyCount": 3,
+      "eligibleTeacherIds": [
+        "mr-rohan",
+        "ms-siya",
+        "ms-sara",
+        "ms-anaya"
+      ],
+      "credits": 5,
+      "category": "core"
+    },
+    {
+      "id": "RDBMSL",
+      "name": "RDBMS Lab",
+      "code": "RDBMSL",
+      "kind": "lab",
+      "programs": [
+        "BCA"
+      ],
+      "weeklyCount": 4,
+      "eligibleTeacherIds": [
+        "mr-rohan",
+        "ms-siya",
+        "ms-sara",
+        "ms-anaya"
+      ],
+      "credits": null,
+      "category": "core"
+    },
+    {
+      "id": "DAA",
+      "name": "Design and Analysis of Algorithms",
+      "code": "DAA",
+      "kind": "theory",
+      "programs": [
+        "BCA"
+      ],
+      "weeklyCount": 3,
+      "eligibleTeacherIds": [
+        "dr-pradeep",
+        "mr-samar"
+      ],
+      "credits": 3,
+      "category": "core"
+    },
+    {
+      "id": "PS",
+      "name": "Probability and Statistics",
+      "code": "PS",
+      "kind": "theory",
+      "programs": [
+        "BCA"
+      ],
+      "weeklyCount": 4,
+      "eligibleTeacherIds": [
+        "new-teacher-01"
+      ],
+      "credits": 4,
+      "category": "core"
+    },
+    {
+      "id": "PY",
+      "name": "Python Programming",
+      "code": "PY",
+      "kind": "theory",
+      "programs": [
+        "BCA"
+      ],
+      "weeklyCount": 2,
+      "eligibleTeacherIds": [
+        "dr-mohan",
+        "mr-samar",
+        "dr-sunita",
+        "dr-ravi"
+      ],
+      "credits": 4,
+      "category": "core"
+    },
+    {
+      "id": "PYL",
+      "name": "Python Programming Lab",
+      "code": "PYL",
+      "kind": "lab",
+      "programs": [
+        "BCA"
+      ],
+      "weeklyCount": 4,
+      "eligibleTeacherIds": [
+        "dr-mohan",
+        "mr-samar",
+        "dr-sunita",
+        "dr-ravi"
+      ],
+      "credits": null,
+      "category": "core"
+    },
+    {
+      "id": "FENG",
+      "name": "Feature Engineering",
+      "code": "FENG",
+      "kind": "theory",
+      "programs": [
+        "BCA"
+      ],
+      "weeklyCount": 2,
+      "eligibleTeacherIds": [
+        "ms-siya",
+        "dr-pradeep"
+      ],
+      "credits": 2,
+      "category": "core"
+    },
+    {
+      "id": "OB",
+      "name": "Organisational Behaviour",
+      "code": "OB",
+      "kind": "theory",
+      "programs": [
+        "BCA"
+      ],
+      "weeklyCount": 3,
+      "eligibleTeacherIds": [
+        "pool-bba"
+      ],
+      "credits": 3,
+      "category": "pool"
+    },
+    {
+      "id": "HIN",
+      "name": "Hindi",
+      "code": "HIN",
+      "kind": "theory",
+      "programs": [
+        "BCA"
+      ],
+      "weeklyCount": 2,
+      "eligibleTeacherIds": [
+        "pool-hindi"
+      ],
+      "credits": 2,
+      "category": "pool"
+    },
+    {
+      "id": "UHV",
+      "name": "Universal Human Values",
+      "code": "UHV",
+      "kind": "theory",
+      "programs": [
+        "BCA"
+      ],
+      "weeklyCount": 2,
+      "eligibleTeacherIds": [
+        "pool-psychology"
+      ],
+      "credits": 2,
+      "category": "pool"
+    },
+    {
+      "id": "VBN",
+      "name": "VB.NET",
+      "code": "VBN",
+      "kind": "theory",
+      "programs": [
+        "BCA"
+      ],
+      "weeklyCount": 4,
+      "eligibleTeacherIds": [
+        "ms-anaya",
+        "dr-ravi",
+        "ms-vidya"
+      ],
+      "credits": 4,
+      "category": "core"
+    },
+    {
+      "id": "VBNL",
+      "name": "VB.NET Lab",
+      "code": "VBNL",
+      "kind": "lab",
+      "programs": [
+        "BCA"
+      ],
+      "weeklyCount": 4,
+      "eligibleTeacherIds": [
+        "ms-anaya",
+        "dr-ravi",
+        "ms-vidya"
+      ],
+      "credits": 3,
+      "category": "core"
+    },
+    {
+      "id": "GM",
+      "name": "Graphics & Multimedia",
+      "code": "GM",
+      "kind": "theory",
+      "programs": [
+        "BCA"
+      ],
+      "weeklyCount": 4,
+      "eligibleTeacherIds": [
+        "ms-vidya",
+        "mr-samar",
+        "ms-siya"
+      ],
+      "credits": 4,
+      "category": "core"
+    },
+    {
+      "id": "GML",
+      "name": "Graphics Lab",
+      "code": "GML",
+      "kind": "lab",
+      "programs": [
+        "BCA"
+      ],
+      "weeklyCount": 3,
+      "eligibleTeacherIds": [
+        "ms-vidya",
+        "mr-samar",
+        "ms-siya"
+      ],
+      "credits": 3,
+      "category": "core"
+    },
+    {
+      "id": "CN",
+      "name": "Computer Network",
+      "code": "CN",
+      "kind": "theory",
+      "programs": [
+        "BCA"
+      ],
+      "weeklyCount": 4,
+      "eligibleTeacherIds": [
+        "dr-pranav-v",
+        "fr-joseph",
+        "dr-sunita"
+      ],
+      "credits": 5,
+      "category": "core"
+    },
+    {
+      "id": "BAERP",
+      "name": "Business Accounting & ERP",
+      "code": "BAERP",
+      "kind": "theory",
+      "programs": [
+        "BCA"
+      ],
+      "weeklyCount": 4,
+      "eligibleTeacherIds": [
+        "pool-commerce"
+      ],
+      "credits": 4,
+      "category": "pool"
+    },
+    {
+      "id": "FM",
+      "name": "Foundation & Mentoring",
+      "code": "FM",
+      "kind": "fixed",
+      "programs": [
+        "BCA"
+      ],
+      "weeklyCount": 1,
+      "eligibleTeacherIds": [
+        "dr-mohan",
+        "dr-pranav-v",
+        "fr-joseph",
+        "mr-rohan"
+      ],
+      "credits": 0,
+      "category": "core"
+    },
+    {
+      "id": "ACT",
+      "name": "Activity",
+      "code": "ACT",
+      "kind": "fixed",
+      "programs": [
+        "BCA"
+      ],
+      "weeklyCount": 1,
+      "eligibleTeacherIds": [],
+      "credits": 0,
+      "category": "core"
+    }
+  ],
+  "batchSubjects": [
+    {
+      "sectionId": "BCA-1-A",
+      "subjectId": "PSTC",
+      "weeklyCount": 3,
+      "teacherId": "dr-mohan",
+      "roomId": "R-401",
+      "preferredPeriods": [],
+      "avoidPeriods": [],
+      "requiresConsecutive": false,
+      "combinedWithSectionId": null,
+      "note": ""
+    },
+    {
+      "sectionId": "BCA-1-A",
+      "subjectId": "PSTCL",
+      "weeklyCount": 4,
+      "teacherId": "dr-mohan",
+      "roomId": null,
+      "preferredPeriods": [],
+      "avoidPeriods": [],
+      "requiresConsecutive": false,
+      "combinedWithSectionId": null,
+      "note": ""
+    },
+    {
+      "sectionId": "BCA-1-A",
+      "subjectId": "OS",
+      "weeklyCount": 3,
+      "teacherId": "dr-ravi",
+      "roomId": "R-401",
+      "preferredPeriods": [],
+      "avoidPeriods": [],
+      "requiresConsecutive": false,
+      "combinedWithSectionId": null,
+      "note": ""
+    },
+    {
+      "sectionId": "BCA-1-A",
+      "subjectId": "OSL",
+      "weeklyCount": 2,
+      "teacherId": "dr-ravi",
+      "roomId": null,
+      "preferredPeriods": [],
+      "avoidPeriods": [],
+      "requiresConsecutive": false,
+      "combinedWithSectionId": null,
+      "note": ""
+    },
+    {
+      "sectionId": "BCA-1-A",
+      "subjectId": "MFCS",
+      "weeklyCount": 5,
+      "teacherId": "mr-aarav",
+      "roomId": "R-401",
+      "preferredPeriods": [],
+      "avoidPeriods": [],
+      "requiresConsecutive": false,
+      "combinedWithSectionId": null,
+      "note": ""
+    },
+    {
+      "sectionId": "BCA-1-A",
+      "subjectId": "FE",
+      "weeklyCount": 2,
+      "teacherId": "pool-english",
+      "roomId": "R-401",
+      "preferredPeriods": [],
+      "avoidPeriods": [],
+      "requiresConsecutive": false,
+      "combinedWithSectionId": null,
+      "note": ""
+    },
+    {
+      "sectionId": "BCA-1-A",
+      "subjectId": "GSS",
+      "weeklyCount": 0,
+      "teacherId": "pool-mdc",
+      "roomId": "R-401",
+      "preferredPeriods": [],
+      "avoidPeriods": [],
+      "requiresConsecutive": false,
+      "combinedWithSectionId": null,
+      "note": ""
+    },
+    {
+      "sectionId": "BCA-1-A",
+      "subjectId": "PSY",
+      "weeklyCount": 3,
+      "teacherId": "pool-psychology",
+      "roomId": "R-401",
+      "preferredPeriods": [],
+      "avoidPeriods": [],
+      "requiresConsecutive": false,
+      "combinedWithSectionId": null,
+      "note": ""
+    },
+    {
+      "sectionId": "BCA-1-A",
+      "subjectId": "EVS",
+      "weeklyCount": 2,
+      "teacherId": "pool-evs",
+      "roomId": "R-401",
+      "preferredPeriods": [],
+      "avoidPeriods": [],
+      "requiresConsecutive": false,
+      "combinedWithSectionId": null,
+      "note": ""
+    },
+    {
+      "sectionId": "BCA-1-B",
+      "subjectId": "PSTC",
+      "weeklyCount": 3,
+      "teacherId": "ms-sara",
+      "roomId": "R-402",
+      "preferredPeriods": [],
+      "avoidPeriods": [],
+      "requiresConsecutive": false,
+      "combinedWithSectionId": null,
+      "note": ""
+    },
+    {
+      "sectionId": "BCA-1-B",
+      "subjectId": "PSTCL",
+      "weeklyCount": 4,
+      "teacherId": "ms-sara",
+      "roomId": null,
+      "preferredPeriods": [],
+      "avoidPeriods": [],
+      "requiresConsecutive": false,
+      "combinedWithSectionId": null,
+      "note": ""
+    },
+    {
+      "sectionId": "BCA-1-B",
+      "subjectId": "OS",
+      "weeklyCount": 3,
+      "teacherId": "dr-sunita",
+      "roomId": "R-402",
+      "preferredPeriods": [],
+      "avoidPeriods": [],
+      "requiresConsecutive": false,
+      "combinedWithSectionId": null,
+      "note": ""
+    },
+    {
+      "sectionId": "BCA-1-B",
+      "subjectId": "OSL",
+      "weeklyCount": 2,
+      "teacherId": "dr-sunita",
+      "roomId": null,
+      "preferredPeriods": [],
+      "avoidPeriods": [],
+      "requiresConsecutive": false,
+      "combinedWithSectionId": null,
+      "note": ""
+    },
+    {
+      "sectionId": "BCA-1-B",
+      "subjectId": "MFCS",
+      "weeklyCount": 5,
+      "teacherId": "mr-aarav",
+      "roomId": "R-402",
+      "preferredPeriods": [],
+      "avoidPeriods": [],
+      "requiresConsecutive": false,
+      "combinedWithSectionId": null,
+      "note": ""
+    },
+    {
+      "sectionId": "BCA-1-B",
+      "subjectId": "FE",
+      "weeklyCount": 2,
+      "teacherId": "pool-english",
+      "roomId": "R-402",
+      "preferredPeriods": [],
+      "avoidPeriods": [],
+      "requiresConsecutive": false,
+      "combinedWithSectionId": null,
+      "note": ""
+    },
+    {
+      "sectionId": "BCA-1-B",
+      "subjectId": "GSS",
+      "weeklyCount": 0,
+      "teacherId": "pool-mdc",
+      "roomId": "R-402",
+      "preferredPeriods": [],
+      "avoidPeriods": [],
+      "requiresConsecutive": false,
+      "combinedWithSectionId": null,
+      "note": ""
+    },
+    {
+      "sectionId": "BCA-1-B",
+      "subjectId": "PSY",
+      "weeklyCount": 3,
+      "teacherId": "pool-psychology",
+      "roomId": "R-402",
+      "preferredPeriods": [],
+      "avoidPeriods": [],
+      "requiresConsecutive": false,
+      "combinedWithSectionId": null,
+      "note": ""
+    },
+    {
+      "sectionId": "BCA-1-B",
+      "subjectId": "EVS",
+      "weeklyCount": 2,
+      "teacherId": "pool-evs",
+      "roomId": "R-402",
+      "preferredPeriods": [],
+      "avoidPeriods": [],
+      "requiresConsecutive": false,
+      "combinedWithSectionId": null,
+      "note": ""
+    },
+    {
+      "sectionId": "BCA-1-C",
+      "subjectId": "PSTC",
+      "weeklyCount": 3,
+      "teacherId": "dr-pradeep",
+      "roomId": "R-403",
+      "preferredPeriods": [],
+      "avoidPeriods": [],
+      "requiresConsecutive": false,
+      "combinedWithSectionId": null,
+      "note": ""
+    },
+    {
+      "sectionId": "BCA-1-C",
+      "subjectId": "PSTCL",
+      "weeklyCount": 4,
+      "teacherId": "dr-pradeep",
+      "roomId": null,
+      "preferredPeriods": [],
+      "avoidPeriods": [],
+      "requiresConsecutive": false,
+      "combinedWithSectionId": null,
+      "note": ""
+    },
+    {
+      "sectionId": "BCA-1-C",
+      "subjectId": "OS",
+      "weeklyCount": 3,
+      "teacherId": "ms-sara",
+      "roomId": "R-403",
+      "preferredPeriods": [],
+      "avoidPeriods": [],
+      "requiresConsecutive": false,
+      "combinedWithSectionId": null,
+      "note": ""
+    },
+    {
+      "sectionId": "BCA-1-C",
+      "subjectId": "OSL",
+      "weeklyCount": 2,
+      "teacherId": "ms-sara",
+      "roomId": null,
+      "preferredPeriods": [],
+      "avoidPeriods": [],
+      "requiresConsecutive": false,
+      "combinedWithSectionId": null,
+      "note": ""
+    },
+    {
+      "sectionId": "BCA-1-C",
+      "subjectId": "MFCS",
+      "weeklyCount": 5,
+      "teacherId": "mr-aarav",
+      "roomId": "R-403",
+      "preferredPeriods": [],
+      "avoidPeriods": [],
+      "requiresConsecutive": false,
+      "combinedWithSectionId": null,
+      "note": ""
+    },
+    {
+      "sectionId": "BCA-1-C",
+      "subjectId": "FE",
+      "weeklyCount": 2,
+      "teacherId": "pool-english",
+      "roomId": "R-403",
+      "preferredPeriods": [],
+      "avoidPeriods": [],
+      "requiresConsecutive": false,
+      "combinedWithSectionId": null,
+      "note": ""
+    },
+    {
+      "sectionId": "BCA-1-C",
+      "subjectId": "GSS",
+      "weeklyCount": 0,
+      "teacherId": "pool-mdc",
+      "roomId": "R-403",
+      "preferredPeriods": [],
+      "avoidPeriods": [],
+      "requiresConsecutive": false,
+      "combinedWithSectionId": null,
+      "note": ""
+    },
+    {
+      "sectionId": "BCA-1-C",
+      "subjectId": "PSY",
+      "weeklyCount": 3,
+      "teacherId": "pool-psychology",
+      "roomId": "R-403",
+      "preferredPeriods": [],
+      "avoidPeriods": [],
+      "requiresConsecutive": false,
+      "combinedWithSectionId": null,
+      "note": ""
+    },
+    {
+      "sectionId": "BCA-1-C",
+      "subjectId": "EVS",
+      "weeklyCount": 2,
+      "teacherId": "pool-evs",
+      "roomId": "R-403",
+      "preferredPeriods": [],
+      "avoidPeriods": [],
+      "requiresConsecutive": false,
+      "combinedWithSectionId": null,
+      "note": ""
+    },
+    {
+      "sectionId": "BCA-1-D",
+      "subjectId": "PSTC",
+      "weeklyCount": 3,
+      "teacherId": "ms-anaya",
+      "roomId": "R-404",
+      "preferredPeriods": [],
+      "avoidPeriods": [],
+      "requiresConsecutive": false,
+      "combinedWithSectionId": null,
+      "note": ""
+    },
+    {
+      "sectionId": "BCA-1-D",
+      "subjectId": "PSTCL",
+      "weeklyCount": 4,
+      "teacherId": "ms-anaya",
+      "roomId": null,
+      "preferredPeriods": [],
+      "avoidPeriods": [],
+      "requiresConsecutive": false,
+      "combinedWithSectionId": null,
+      "note": ""
+    },
+    {
+      "sectionId": "BCA-1-D",
+      "subjectId": "OS",
+      "weeklyCount": 3,
+      "teacherId": "mr-rohan",
+      "roomId": "R-404",
+      "preferredPeriods": [],
+      "avoidPeriods": [],
+      "requiresConsecutive": false,
+      "combinedWithSectionId": null,
+      "note": ""
+    },
+    {
+      "sectionId": "BCA-1-D",
+      "subjectId": "OSL",
+      "weeklyCount": 2,
+      "teacherId": "mr-rohan",
+      "roomId": null,
+      "preferredPeriods": [],
+      "avoidPeriods": [],
+      "requiresConsecutive": false,
+      "combinedWithSectionId": null,
+      "note": ""
+    },
+    {
+      "sectionId": "BCA-1-D",
+      "subjectId": "MFCS",
+      "weeklyCount": 5,
+      "teacherId": "mr-aarav",
+      "roomId": "R-404",
+      "preferredPeriods": [],
+      "avoidPeriods": [],
+      "requiresConsecutive": false,
+      "combinedWithSectionId": null,
+      "note": ""
+    },
+    {
+      "sectionId": "BCA-1-D",
+      "subjectId": "FE",
+      "weeklyCount": 2,
+      "teacherId": "pool-english",
+      "roomId": "R-404",
+      "preferredPeriods": [],
+      "avoidPeriods": [],
+      "requiresConsecutive": false,
+      "combinedWithSectionId": null,
+      "note": ""
+    },
+    {
+      "sectionId": "BCA-1-D",
+      "subjectId": "GSS",
+      "weeklyCount": 0,
+      "teacherId": "pool-mdc",
+      "roomId": "R-404",
+      "preferredPeriods": [],
+      "avoidPeriods": [],
+      "requiresConsecutive": false,
+      "combinedWithSectionId": null,
+      "note": ""
+    },
+    {
+      "sectionId": "BCA-1-D",
+      "subjectId": "PSY",
+      "weeklyCount": 3,
+      "teacherId": "pool-psychology",
+      "roomId": "R-404",
+      "preferredPeriods": [],
+      "avoidPeriods": [],
+      "requiresConsecutive": false,
+      "combinedWithSectionId": null,
+      "note": ""
+    },
+    {
+      "sectionId": "BCA-1-D",
+      "subjectId": "EVS",
+      "weeklyCount": 2,
+      "teacherId": "pool-evs",
+      "roomId": "R-404",
+      "preferredPeriods": [],
+      "avoidPeriods": [],
+      "requiresConsecutive": false,
+      "combinedWithSectionId": null,
+      "note": ""
+    },
+    {
+      "sectionId": "BCA-2-A",
+      "subjectId": "RDBMS",
+      "weeklyCount": 3,
+      "teacherId": "mr-rohan",
+      "roomId": "R-405",
+      "preferredPeriods": [],
+      "avoidPeriods": [],
+      "requiresConsecutive": false,
+      "combinedWithSectionId": null,
+      "note": ""
+    },
+    {
+      "sectionId": "BCA-2-A",
+      "subjectId": "RDBMSL",
+      "weeklyCount": 4,
+      "teacherId": "mr-rohan",
+      "roomId": null,
+      "preferredPeriods": [],
+      "avoidPeriods": [],
+      "requiresConsecutive": false,
+      "combinedWithSectionId": null,
+      "note": ""
+    },
+    {
+      "sectionId": "BCA-2-A",
+      "subjectId": "DAA",
+      "weeklyCount": 3,
+      "teacherId": "dr-pradeep",
+      "roomId": "R-405",
+      "preferredPeriods": [],
+      "avoidPeriods": [],
+      "requiresConsecutive": false,
+      "combinedWithSectionId": null,
+      "note": ""
+    },
+    {
+      "sectionId": "BCA-2-A",
+      "subjectId": "PS",
+      "weeklyCount": 4,
+      "teacherId": "new-teacher-01",
+      "roomId": "R-405",
+      "preferredPeriods": [],
+      "avoidPeriods": [],
+      "requiresConsecutive": false,
+      "combinedWithSectionId": null,
+      "note": ""
+    },
+    {
+      "sectionId": "BCA-2-A",
+      "subjectId": "PY",
+      "weeklyCount": 2,
+      "teacherId": "dr-mohan",
+      "roomId": "R-405",
+      "preferredPeriods": [],
+      "avoidPeriods": [],
+      "requiresConsecutive": false,
+      "combinedWithSectionId": null,
+      "note": ""
+    },
+    {
+      "sectionId": "BCA-2-A",
+      "subjectId": "PYL",
+      "weeklyCount": 4,
+      "teacherId": "dr-mohan",
+      "roomId": null,
+      "preferredPeriods": [],
+      "avoidPeriods": [],
+      "requiresConsecutive": false,
+      "combinedWithSectionId": null,
+      "note": ""
+    },
+    {
+      "sectionId": "BCA-2-A",
+      "subjectId": "OB",
+      "weeklyCount": 3,
+      "teacherId": "pool-bba",
+      "roomId": "R-405",
+      "preferredPeriods": [],
+      "avoidPeriods": [],
+      "requiresConsecutive": false,
+      "combinedWithSectionId": null,
+      "note": ""
+    },
+    {
+      "sectionId": "BCA-2-A",
+      "subjectId": "HIN",
+      "weeklyCount": 2,
+      "teacherId": "pool-hindi",
+      "roomId": "R-405",
+      "preferredPeriods": [],
+      "avoidPeriods": [],
+      "requiresConsecutive": false,
+      "combinedWithSectionId": null,
+      "note": ""
+    },
+    {
+      "sectionId": "BCA-2-A",
+      "subjectId": "UHV",
+      "weeklyCount": 2,
+      "teacherId": "pool-psychology",
+      "roomId": "R-405",
+      "preferredPeriods": [],
+      "avoidPeriods": [],
+      "requiresConsecutive": false,
+      "combinedWithSectionId": null,
+      "note": ""
+    },
+    {
+      "sectionId": "BCA-2-B",
+      "subjectId": "RDBMS",
+      "weeklyCount": 3,
+      "teacherId": "ms-siya",
+      "roomId": "R-406",
+      "preferredPeriods": [],
+      "avoidPeriods": [],
+      "requiresConsecutive": false,
+      "combinedWithSectionId": null,
+      "note": ""
+    },
+    {
+      "sectionId": "BCA-2-B",
+      "subjectId": "RDBMSL",
+      "weeklyCount": 4,
+      "teacherId": "ms-siya",
+      "roomId": null,
+      "preferredPeriods": [],
+      "avoidPeriods": [],
+      "requiresConsecutive": false,
+      "combinedWithSectionId": null,
+      "note": ""
+    },
+    {
+      "sectionId": "BCA-2-B",
+      "subjectId": "DAA",
+      "weeklyCount": 3,
+      "teacherId": "mr-samar",
+      "roomId": "R-406",
+      "preferredPeriods": [],
+      "avoidPeriods": [],
+      "requiresConsecutive": false,
+      "combinedWithSectionId": null,
+      "note": ""
+    },
+    {
+      "sectionId": "BCA-2-B",
+      "subjectId": "PS",
+      "weeklyCount": 4,
+      "teacherId": "new-teacher-01",
+      "roomId": "R-406",
+      "preferredPeriods": [],
+      "avoidPeriods": [],
+      "requiresConsecutive": false,
+      "combinedWithSectionId": null,
+      "note": ""
+    },
+    {
+      "sectionId": "BCA-2-B",
+      "subjectId": "PY",
+      "weeklyCount": 2,
+      "teacherId": "mr-samar",
+      "roomId": "R-406",
+      "preferredPeriods": [],
+      "avoidPeriods": [],
+      "requiresConsecutive": false,
+      "combinedWithSectionId": null,
+      "note": ""
+    },
+    {
+      "sectionId": "BCA-2-B",
+      "subjectId": "PYL",
+      "weeklyCount": 4,
+      "teacherId": "mr-samar",
+      "roomId": null,
+      "preferredPeriods": [],
+      "avoidPeriods": [],
+      "requiresConsecutive": false,
+      "combinedWithSectionId": null,
+      "note": ""
+    },
+    {
+      "sectionId": "BCA-2-B",
+      "subjectId": "FENG",
+      "weeklyCount": 2,
+      "teacherId": "ms-siya",
+      "roomId": "R-406",
+      "preferredPeriods": [],
+      "avoidPeriods": [],
+      "requiresConsecutive": false,
+      "combinedWithSectionId": null,
+      "note": ""
+    },
+    {
+      "sectionId": "BCA-2-B",
+      "subjectId": "OB",
+      "weeklyCount": 3,
+      "teacherId": "pool-bba",
+      "roomId": "R-406",
+      "preferredPeriods": [],
+      "avoidPeriods": [],
+      "requiresConsecutive": false,
+      "combinedWithSectionId": null,
+      "note": ""
+    },
+    {
+      "sectionId": "BCA-2-B",
+      "subjectId": "HIN",
+      "weeklyCount": 2,
+      "teacherId": "pool-hindi",
+      "roomId": "R-406",
+      "preferredPeriods": [],
+      "avoidPeriods": [],
+      "requiresConsecutive": false,
+      "combinedWithSectionId": null,
+      "note": ""
+    },
+    {
+      "sectionId": "BCA-2-B",
+      "subjectId": "UHV",
+      "weeklyCount": 2,
+      "teacherId": "pool-psychology",
+      "roomId": "R-406",
+      "preferredPeriods": [],
+      "avoidPeriods": [],
+      "requiresConsecutive": false,
+      "combinedWithSectionId": null,
+      "note": ""
+    },
+    {
+      "sectionId": "BCA-2-C",
+      "subjectId": "RDBMS",
+      "weeklyCount": 3,
+      "teacherId": "ms-sara",
+      "roomId": "R-407",
+      "preferredPeriods": [],
+      "avoidPeriods": [],
+      "requiresConsecutive": false,
+      "combinedWithSectionId": null,
+      "note": ""
+    },
+    {
+      "sectionId": "BCA-2-C",
+      "subjectId": "RDBMSL",
+      "weeklyCount": 4,
+      "teacherId": "ms-sara",
+      "roomId": null,
+      "preferredPeriods": [],
+      "avoidPeriods": [],
+      "requiresConsecutive": false,
+      "combinedWithSectionId": null,
+      "note": ""
+    },
+    {
+      "sectionId": "BCA-2-C",
+      "subjectId": "DAA",
+      "weeklyCount": 3,
+      "teacherId": "mr-samar",
+      "roomId": "R-407",
+      "preferredPeriods": [],
+      "avoidPeriods": [],
+      "requiresConsecutive": false,
+      "combinedWithSectionId": null,
+      "note": ""
+    },
+    {
+      "sectionId": "BCA-2-C",
+      "subjectId": "PS",
+      "weeklyCount": 4,
+      "teacherId": "new-teacher-01",
+      "roomId": "R-407",
+      "preferredPeriods": [],
+      "avoidPeriods": [],
+      "requiresConsecutive": false,
+      "combinedWithSectionId": null,
+      "note": ""
+    },
+    {
+      "sectionId": "BCA-2-C",
+      "subjectId": "PY",
+      "weeklyCount": 2,
+      "teacherId": "dr-sunita",
+      "roomId": "R-407",
+      "preferredPeriods": [],
+      "avoidPeriods": [],
+      "requiresConsecutive": false,
+      "combinedWithSectionId": null,
+      "note": ""
+    },
+    {
+      "sectionId": "BCA-2-C",
+      "subjectId": "PYL",
+      "weeklyCount": 4,
+      "teacherId": "dr-sunita",
+      "roomId": null,
+      "preferredPeriods": [],
+      "avoidPeriods": [],
+      "requiresConsecutive": false,
+      "combinedWithSectionId": null,
+      "note": ""
+    },
+    {
+      "sectionId": "BCA-2-C",
+      "subjectId": "FENG",
+      "weeklyCount": 2,
+      "teacherId": "dr-pradeep",
+      "roomId": "R-407",
+      "preferredPeriods": [],
+      "avoidPeriods": [],
+      "requiresConsecutive": false,
+      "combinedWithSectionId": null,
+      "note": ""
+    },
+    {
+      "sectionId": "BCA-2-C",
+      "subjectId": "OB",
+      "weeklyCount": 3,
+      "teacherId": "pool-bba",
+      "roomId": "R-407",
+      "preferredPeriods": [],
+      "avoidPeriods": [],
+      "requiresConsecutive": false,
+      "combinedWithSectionId": null,
+      "note": ""
+    },
+    {
+      "sectionId": "BCA-2-C",
+      "subjectId": "HIN",
+      "weeklyCount": 2,
+      "teacherId": "pool-hindi",
+      "roomId": "R-407",
+      "preferredPeriods": [],
+      "avoidPeriods": [],
+      "requiresConsecutive": false,
+      "combinedWithSectionId": null,
+      "note": ""
+    },
+    {
+      "sectionId": "BCA-2-C",
+      "subjectId": "UHV",
+      "weeklyCount": 2,
+      "teacherId": "pool-psychology",
+      "roomId": "R-407",
+      "preferredPeriods": [],
+      "avoidPeriods": [],
+      "requiresConsecutive": false,
+      "combinedWithSectionId": null,
+      "note": ""
+    },
+    {
+      "sectionId": "BCA-2-D",
+      "subjectId": "RDBMS",
+      "weeklyCount": 3,
+      "teacherId": "ms-anaya",
+      "roomId": "R-408",
+      "preferredPeriods": [],
+      "avoidPeriods": [],
+      "requiresConsecutive": false,
+      "combinedWithSectionId": null,
+      "note": ""
+    },
+    {
+      "sectionId": "BCA-2-D",
+      "subjectId": "RDBMSL",
+      "weeklyCount": 4,
+      "teacherId": "ms-anaya",
+      "roomId": null,
+      "preferredPeriods": [],
+      "avoidPeriods": [],
+      "requiresConsecutive": false,
+      "combinedWithSectionId": null,
+      "note": ""
+    },
+    {
+      "sectionId": "BCA-2-D",
+      "subjectId": "DAA",
+      "weeklyCount": 3,
+      "teacherId": "dr-pradeep",
+      "roomId": "R-408",
+      "preferredPeriods": [],
+      "avoidPeriods": [],
+      "requiresConsecutive": false,
+      "combinedWithSectionId": null,
+      "note": ""
+    },
+    {
+      "sectionId": "BCA-2-D",
+      "subjectId": "PS",
+      "weeklyCount": 4,
+      "teacherId": "new-teacher-01",
+      "roomId": "R-408",
+      "preferredPeriods": [],
+      "avoidPeriods": [],
+      "requiresConsecutive": false,
+      "combinedWithSectionId": null,
+      "note": ""
+    },
+    {
+      "sectionId": "BCA-2-D",
+      "subjectId": "PY",
+      "weeklyCount": 2,
+      "teacherId": "dr-ravi",
+      "roomId": "R-408",
+      "preferredPeriods": [],
+      "avoidPeriods": [],
+      "requiresConsecutive": false,
+      "combinedWithSectionId": null,
+      "note": ""
+    },
+    {
+      "sectionId": "BCA-2-D",
+      "subjectId": "PYL",
+      "weeklyCount": 4,
+      "teacherId": "dr-ravi",
+      "roomId": null,
+      "preferredPeriods": [],
+      "avoidPeriods": [],
+      "requiresConsecutive": false,
+      "combinedWithSectionId": null,
+      "note": ""
+    },
+    {
+      "sectionId": "BCA-2-D",
+      "subjectId": "FENG",
+      "weeklyCount": 2,
+      "teacherId": "dr-pradeep",
+      "roomId": "R-408",
+      "preferredPeriods": [],
+      "avoidPeriods": [],
+      "requiresConsecutive": false,
+      "combinedWithSectionId": null,
+      "note": ""
+    },
+    {
+      "sectionId": "BCA-2-D",
+      "subjectId": "OB",
+      "weeklyCount": 3,
+      "teacherId": "pool-bba",
+      "roomId": "R-408",
+      "preferredPeriods": [],
+      "avoidPeriods": [],
+      "requiresConsecutive": false,
+      "combinedWithSectionId": null,
+      "note": ""
+    },
+    {
+      "sectionId": "BCA-2-D",
+      "subjectId": "HIN",
+      "weeklyCount": 2,
+      "teacherId": "pool-hindi",
+      "roomId": "R-408",
+      "preferredPeriods": [],
+      "avoidPeriods": [],
+      "requiresConsecutive": false,
+      "combinedWithSectionId": null,
+      "note": ""
+    },
+    {
+      "sectionId": "BCA-2-D",
+      "subjectId": "UHV",
+      "weeklyCount": 2,
+      "teacherId": "pool-psychology",
+      "roomId": "R-408",
+      "preferredPeriods": [],
+      "avoidPeriods": [],
+      "requiresConsecutive": false,
+      "combinedWithSectionId": null,
+      "note": ""
+    },
+    {
+      "sectionId": "BCA-3-A",
+      "subjectId": "VBN",
+      "weeklyCount": 4,
+      "teacherId": "ms-anaya",
+      "roomId": "R-409",
+      "preferredPeriods": [],
+      "avoidPeriods": [],
+      "requiresConsecutive": false,
+      "combinedWithSectionId": null,
+      "note": ""
+    },
+    {
+      "sectionId": "BCA-3-A",
+      "subjectId": "VBNL",
+      "weeklyCount": 4,
+      "teacherId": "ms-anaya",
+      "roomId": null,
+      "preferredPeriods": [],
+      "avoidPeriods": [],
+      "requiresConsecutive": false,
+      "combinedWithSectionId": null,
+      "note": ""
+    },
+    {
+      "sectionId": "BCA-3-A",
+      "subjectId": "GM",
+      "weeklyCount": 4,
+      "teacherId": "ms-vidya",
+      "roomId": "R-409",
+      "preferredPeriods": [],
+      "avoidPeriods": [],
+      "requiresConsecutive": false,
+      "combinedWithSectionId": null,
+      "note": ""
+    },
+    {
+      "sectionId": "BCA-3-A",
+      "subjectId": "GML",
+      "weeklyCount": 3,
+      "teacherId": "ms-vidya",
+      "roomId": null,
+      "preferredPeriods": [],
+      "avoidPeriods": [],
+      "requiresConsecutive": false,
+      "combinedWithSectionId": null,
+      "note": ""
+    },
+    {
+      "sectionId": "BCA-3-A",
+      "subjectId": "CN",
+      "weeklyCount": 4,
+      "teacherId": "dr-pranav-v",
+      "roomId": "R-409",
+      "preferredPeriods": [],
+      "avoidPeriods": [],
+      "requiresConsecutive": false,
+      "combinedWithSectionId": null,
+      "note": ""
+    },
+    {
+      "sectionId": "BCA-3-A",
+      "subjectId": "BAERP",
+      "weeklyCount": 4,
+      "teacherId": "pool-commerce",
+      "roomId": "R-409",
+      "preferredPeriods": [],
+      "avoidPeriods": [],
+      "requiresConsecutive": false,
+      "combinedWithSectionId": null,
+      "note": ""
+    },
+    {
+      "sectionId": "BCA-3-B",
+      "subjectId": "VBN",
+      "weeklyCount": 4,
+      "teacherId": "dr-ravi",
+      "roomId": "R-410",
+      "preferredPeriods": [],
+      "avoidPeriods": [],
+      "requiresConsecutive": false,
+      "combinedWithSectionId": null,
+      "note": ""
+    },
+    {
+      "sectionId": "BCA-3-B",
+      "subjectId": "VBNL",
+      "weeklyCount": 4,
+      "teacherId": "dr-ravi",
+      "roomId": null,
+      "preferredPeriods": [],
+      "avoidPeriods": [],
+      "requiresConsecutive": false,
+      "combinedWithSectionId": null,
+      "note": ""
+    },
+    {
+      "sectionId": "BCA-3-B",
+      "subjectId": "GM",
+      "weeklyCount": 4,
+      "teacherId": "mr-samar",
+      "roomId": "R-410",
+      "preferredPeriods": [],
+      "avoidPeriods": [],
+      "requiresConsecutive": false,
+      "combinedWithSectionId": null,
+      "note": ""
+    },
+    {
+      "sectionId": "BCA-3-B",
+      "subjectId": "GML",
+      "weeklyCount": 3,
+      "teacherId": "mr-samar",
+      "roomId": null,
+      "preferredPeriods": [],
+      "avoidPeriods": [],
+      "requiresConsecutive": false,
+      "combinedWithSectionId": null,
+      "note": ""
+    },
+    {
+      "sectionId": "BCA-3-B",
+      "subjectId": "CN",
+      "weeklyCount": 4,
+      "teacherId": "fr-joseph",
+      "roomId": "R-410",
+      "preferredPeriods": [],
+      "avoidPeriods": [],
+      "requiresConsecutive": false,
+      "combinedWithSectionId": null,
+      "note": ""
+    },
+    {
+      "sectionId": "BCA-3-B",
+      "subjectId": "BAERP",
+      "weeklyCount": 4,
+      "teacherId": "pool-commerce",
+      "roomId": "R-410",
+      "preferredPeriods": [],
+      "avoidPeriods": [],
+      "requiresConsecutive": false,
+      "combinedWithSectionId": null,
+      "note": ""
+    },
+    {
+      "sectionId": "BCA-3-C",
+      "subjectId": "VBN",
+      "weeklyCount": 4,
+      "teacherId": "ms-vidya",
+      "roomId": "R-411",
+      "preferredPeriods": [],
+      "avoidPeriods": [],
+      "requiresConsecutive": false,
+      "combinedWithSectionId": null,
+      "note": ""
+    },
+    {
+      "sectionId": "BCA-3-C",
+      "subjectId": "VBNL",
+      "weeklyCount": 4,
+      "teacherId": "ms-vidya",
+      "roomId": null,
+      "preferredPeriods": [],
+      "avoidPeriods": [],
+      "requiresConsecutive": false,
+      "combinedWithSectionId": null,
+      "note": ""
+    },
+    {
+      "sectionId": "BCA-3-C",
+      "subjectId": "GM",
+      "weeklyCount": 4,
+      "teacherId": "ms-siya",
+      "roomId": "R-411",
+      "preferredPeriods": [],
+      "avoidPeriods": [],
+      "requiresConsecutive": false,
+      "combinedWithSectionId": null,
+      "note": ""
+    },
+    {
+      "sectionId": "BCA-3-C",
+      "subjectId": "GML",
+      "weeklyCount": 3,
+      "teacherId": "ms-siya",
+      "roomId": null,
+      "preferredPeriods": [],
+      "avoidPeriods": [],
+      "requiresConsecutive": false,
+      "combinedWithSectionId": null,
+      "note": ""
+    },
+    {
+      "sectionId": "BCA-3-C",
+      "subjectId": "CN",
+      "weeklyCount": 4,
+      "teacherId": "dr-sunita",
+      "roomId": "R-411",
+      "preferredPeriods": [],
+      "avoidPeriods": [],
+      "requiresConsecutive": false,
+      "combinedWithSectionId": null,
+      "note": ""
+    },
+    {
+      "sectionId": "BCA-3-C",
+      "subjectId": "BAERP",
+      "weeklyCount": 4,
+      "teacherId": "pool-commerce",
+      "roomId": "R-411",
+      "preferredPeriods": [],
+      "avoidPeriods": [],
+      "requiresConsecutive": false,
+      "combinedWithSectionId": null,
+      "note": ""
+    },
+    {
+      "sectionId": "BCA-1-A",
+      "subjectId": "FM",
+      "weeklyCount": 1,
+      "teacherId": "dr-pranav-v",
+      "roomId": "R-401",
+      "preferredPeriods": [],
+      "avoidPeriods": [],
+      "requiresConsecutive": false,
+      "combinedWithSectionId": null,
+      "note": "Taken by the class guide, the same teacher all year.",
+      "fixedSlots": [
+        {
+          "day": "Saturday",
+          "period": 3
+        }
+      ]
+    },
+    {
+      "sectionId": "BCA-1-A",
+      "subjectId": "ACT",
+      "weeklyCount": 1,
+      "teacherId": null,
+      "roomId": "HALL-1",
+      "preferredPeriods": [],
+      "avoidPeriods": [],
+      "requiresConsecutive": false,
+      "combinedWithSectionId": null,
+      "note": "The whole first year together in the hall. College ends after it.",
+      "fixedSlots": [
+        {
+          "day": "Saturday",
+          "period": 4
+        }
+      ]
+    },
+    {
+      "sectionId": "BCA-1-B",
+      "subjectId": "FM",
+      "weeklyCount": 1,
+      "teacherId": "fr-joseph",
+      "roomId": "R-402",
+      "preferredPeriods": [],
+      "avoidPeriods": [],
+      "requiresConsecutive": false,
+      "combinedWithSectionId": null,
+      "note": "Taken by the class guide, the same teacher all year.",
+      "fixedSlots": [
+        {
+          "day": "Saturday",
+          "period": 3
+        }
+      ]
+    },
+    {
+      "sectionId": "BCA-1-B",
+      "subjectId": "ACT",
+      "weeklyCount": 1,
+      "teacherId": null,
+      "roomId": "HALL-1",
+      "preferredPeriods": [],
+      "avoidPeriods": [],
+      "requiresConsecutive": false,
+      "combinedWithSectionId": null,
+      "note": "The whole first year together in the hall. College ends after it.",
+      "fixedSlots": [
+        {
+          "day": "Saturday",
+          "period": 4
+        }
+      ]
+    },
+    {
+      "sectionId": "BCA-1-C",
+      "subjectId": "FM",
+      "weeklyCount": 1,
+      "teacherId": "mr-rohan",
+      "roomId": "R-403",
+      "preferredPeriods": [],
+      "avoidPeriods": [],
+      "requiresConsecutive": false,
+      "combinedWithSectionId": null,
+      "note": "Taken by the class guide, the same teacher all year.",
+      "fixedSlots": [
+        {
+          "day": "Saturday",
+          "period": 3
+        }
+      ]
+    },
+    {
+      "sectionId": "BCA-1-C",
+      "subjectId": "ACT",
+      "weeklyCount": 1,
+      "teacherId": null,
+      "roomId": "HALL-1",
+      "preferredPeriods": [],
+      "avoidPeriods": [],
+      "requiresConsecutive": false,
+      "combinedWithSectionId": null,
+      "note": "The whole first year together in the hall. College ends after it.",
+      "fixedSlots": [
+        {
+          "day": "Saturday",
+          "period": 4
+        }
+      ]
+    },
+    {
+      "sectionId": "BCA-1-D",
+      "subjectId": "FM",
+      "weeklyCount": 1,
+      "teacherId": "dr-mohan",
+      "roomId": "R-404",
+      "preferredPeriods": [],
+      "avoidPeriods": [],
+      "requiresConsecutive": false,
+      "combinedWithSectionId": null,
+      "note": "Taken by the class guide, the same teacher all year.",
+      "fixedSlots": [
+        {
+          "day": "Saturday",
+          "period": 3
+        }
+      ]
+    },
+    {
+      "sectionId": "BCA-1-D",
+      "subjectId": "ACT",
+      "weeklyCount": 1,
+      "teacherId": null,
+      "roomId": "HALL-1",
+      "preferredPeriods": [],
+      "avoidPeriods": [],
+      "requiresConsecutive": false,
+      "combinedWithSectionId": null,
+      "note": "The whole first year together in the hall. College ends after it.",
+      "fixedSlots": [
+        {
+          "day": "Saturday",
+          "period": 4
+        }
+      ]
+    }
+  ],
+  "rules": [
+    {
+      "id": "teacher-clash",
+      "name": "One teacher cannot be in two classes at once",
+      "weight": 100,
+      "params": {},
+      "note": "",
+      "description": "One teacher, one class, one period. Two classes sitting together for the same subject with the same teacher count as one class, not a clash."
+    },
+    {
+      "id": "room-clash",
+      "name": "One room cannot hold two classes at once",
+      "weight": 100,
+      "params": {},
+      "note": "",
+      "description": "A room takes one class at a time. Rooms marked shared, such as the college hall, and classes sitting together are allowed to overlap."
+    },
+    {
+      "id": "teacher-unavailable",
+      "name": "Never give a teacher a class at a time they are not free",
+      "weight": 100,
+      "params": {},
+      "note": "",
+      "description": "Every teacher lists the times they cannot teach. Nothing is put in those times."
+    },
+    {
+      "id": "required-classes",
+      "name": "Every subject gets exactly the number of periods it is owed",
+      "weight": 100,
+      "params": {},
+      "note": "",
+      "description": "If a class's plan says a subject runs seven times a week, it must appear seven times — no more, no fewer."
+    },
+    {
+      "id": "teacher-assigned",
+      "name": "Every class must name its teacher",
+      "weight": 95,
+      "params": {},
+      "note": "",
+      "description": "A period that has a subject but no teacher is not finished."
+    },
+    {
+      "id": "room-assigned",
+      "name": "Every class must name its room",
+      "weight": 95,
+      "params": {},
+      "note": "",
+      "description": "A period that has a subject but no room is not finished."
+    },
+    {
+      "id": "lab-in-lab",
+      "name": "Lab classes must be held in a lab room",
+      "weight": 90,
+      "params": {},
+      "note": "",
+      "description": "A subject marked as a lab goes in a room marked as a lab, never an ordinary classroom."
+    },
+    {
+      "id": "teacher-daily-load",
+      "name": "No teacher teaches more than this many periods in one day",
+      "weight": 90,
+      "params": {
+        "max": 4
+      },
+      "note": "",
+      "description": "Set the daily limit below. A teacher who has their own, lower limit keeps theirs."
+    },
+    {
+      "id": "teacher-weekly-load",
+      "name": "No teacher teaches more than this many periods in a week",
+      "weight": 85,
+      "params": {
+        "max": 24
+      },
+      "note": "",
+      "description": "Set the weekly limit below. A teacher who has their own, lower limit keeps theirs."
+    },
+    {
+      "id": "subject-once-a-day",
+      "name": "A class meets the same subject only once a day",
+      "weight": 85,
+      "params": {},
+      "note": "",
+      "description": "The same subject is not put twice in one class's day. Foundation & Mentoring and Activity do not count."
+    },
+    {
+      "id": "no-first-period-free",
+      "name": "No class starts the day with a free period",
+      "weight": 80,
+      "params": {},
+      "note": "",
+      "description": "Students travel in for first period, so first period should hold a class."
+    },
+    {
+      "id": "no-double-free",
+      "name": "No class gets two free periods in a row",
+      "weight": 75,
+      "params": {},
+      "note": "",
+      "description": "One free period is a break. Two in a row leaves half a morning empty."
+    },
+    {
+      "id": "teacher-load-fairness",
+      "name": "Share the teaching evenly between teachers",
+      "weight": 65,
+      "params": {
+        "spread": 5
+      },
+      "note": "",
+      "description": "No teacher should carry more periods than the average by more than the number below."
+    },
+    {
+      "id": "free-period-fairness",
+      "name": "Share free periods evenly between classes",
+      "weight": 60,
+      "params": {
+        "spread": 3
+      },
+      "note": "",
+      "description": "Classes in the same year should get about the same number of free periods — within the number below."
+    },
+    {
+      "id": "free-period-placement",
+      "name": "Put free periods next to lunch or at the end of the day",
+      "weight": 55,
+      "params": {
+        "lunchAfter": 3
+      },
+      "note": "",
+      "description": "A gap beside lunch makes the break longer. Anywhere else, a free period belongs at the end of the day."
+    },
+    {
+      "id": "teacher-breaks",
+      "name": "Give a teacher a break before too many periods back to back",
+      "weight": 35,
+      "params": {
+        "max": 3
+      },
+      "note": "",
+      "description": "A teacher should not teach more periods in an unbroken run than the number below."
+    },
+    {
+      "id": "teacher-mixed-day",
+      "name": "Mix a teacher's classes and free periods through the day",
+      "weight": 40,
+      "params": {
+        "max": 2
+      },
+      "note": "",
+      "description": "On a day a teacher comes in, their classes and free periods should take turns, not bunch up as three classes in a row and then three free periods. This counts against every run of classes, or of free periods, longer than the number below."
+    },
+    {
+      "id": "preferred-periods",
+      "name": "Keep each class in the periods its plan asks for",
+      "weight": 40,
+      "params": {},
+      "note": "",
+      "description": "A class's plan can name the periods it wants a subject in, and the periods to keep it out of. This counts against a timetable that ignores either."
+    },
+    {
+      "id": "teacher-day-balance",
+      "name": "Spread a teacher's periods across the week",
+      "weight": 45,
+      "params": {
+        "spread": 2
+      },
+      "note": "",
+      "description": "This counts against the difference between a teacher's busiest and quietest day, once it is bigger than the number below."
+    },
+    {
+      "id": "spread-across-periods",
+      "name": "Move a subject around the day instead of leaving it at one hour",
+      "weight": 30,
+      "params": {},
+      "note": "",
+      "description": "A class should not meet the same subject at the same period every time. This counts against every meeting that reuses a period of the day the subject has already used that week. A lab that runs as a double uses two periods, and running it at the same hours again counts."
+    }
+  ],
+  "grid": {
+    "days": [
+      "Monday",
+      "Tuesday",
+      "Wednesday",
+      "Thursday",
+      "Friday",
+      "Saturday"
+    ],
+    "periods": [
+      {
+        "n": 1,
+        "start": "09:00",
+        "end": "09:50"
+      },
+      {
+        "n": 2,
+        "start": "09:55",
+        "end": "10:45"
+      },
+      {
+        "n": 3,
+        "start": "10:50",
+        "end": "11:40"
+      },
+      {
+        "n": 4,
+        "start": "12:10",
+        "end": "13:00"
+      },
+      {
+        "n": 5,
+        "start": "13:05",
+        "end": "13:55"
+      },
+      {
+        "n": 6,
+        "start": "14:00",
+        "end": "14:50"
+      }
+    ],
+    "lunchAfter": 3,
+    "lastPeriodByYear": {
+      "1": 5,
+      "2": 6,
+      "3": 6
+    },
+    "lastPeriodByDay": {
+      "Saturday": 4
+    }
+  }
+}

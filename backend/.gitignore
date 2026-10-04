@@ -1,0 +1,13 @@
+node_modules/
+.env
+dist/
+*.log
+
+# Printable sign-in cards: credential material, never committed.
+qr-cards/
+
+# Persistent local database for `npm run dev:local`.
+.pgdata/
+
+# System log files (backend/LOGGING.md). Local record, never committed.
+logs/

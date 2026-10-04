@@ -1,0 +1,2113 @@
+{
+  "slots": [
+    {
+      "i": 0,
+      "day": "Monday",
+      "period": 1
+    },
+    {
+      "i": 1,
+      "day": "Monday",
+      "period": 2
+    },
+    {
+      "i": 2,
+      "day": "Monday",
+      "period": 3
+    },
+    {
+      "i": 3,
+      "day": "Monday",
+      "period": 4
+    },
+    {
+      "i": 4,
+      "day": "Monday",
+      "period": 5
+    },
+    {
+      "i": 5,
+      "day": "Monday",
+      "period": 6
+    },
+    {
+      "i": 6,
+      "day": "Tuesday",
+      "period": 1
+    },
+    {
+      "i": 7,
+      "day": "Tuesday",
+      "period": 2
+    },
+    {
+      "i": 8,
+      "day": "Tuesday",
+      "period": 3
+    },
+    {
+      "i": 9,
+      "day": "Tuesday",
+      "period": 4
+    },
+    {
+      "i": 10,
+      "day": "Tuesday",
+      "period": 5
+    },
+    {
+      "i": 11,
+      "day": "Tuesday",
+      "period": 6
+    },
+    {
+      "i": 12,
+      "day": "Wednesday",
+      "period": 1
+    },
+    {
+      "i": 13,
+      "day": "Wednesday",
+      "period": 2
+    },
+    {
+      "i": 14,
+      "day": "Wednesday",
+      "period": 3
+    },
+    {
+      "i": 15,
+      "day": "Wednesday",
+      "period": 4
+    },
+    {
+      "i": 16,
+      "day": "Wednesday",
+      "period": 5
+    },
+    {
+      "i": 17,
+      "day": "Wednesday",
+      "period": 6
+    },
+    {
+      "i": 18,
+      "day": "Thursday",
+      "period": 1
+    },
+    {
+      "i": 19,
+      "day": "Thursday",
+      "period": 2
+    },
+    {
+      "i": 20,
+      "day": "Thursday",
+      "period": 3
+    },
+    {
+      "i": 21,
+      "day": "Thursday",
+      "period": 4
+    },
+    {
+      "i": 22,
+      "day": "Thursday",
+      "period": 5
+    },
+    {
+      "i": 23,
+      "day": "Thursday",
+      "period": 6
+    },
+    {
+      "i": 24,
+      "day": "Friday",
+      "period": 1
+    },
+    {
+      "i": 25,
+      "day": "Friday",
+      "period": 2
+    },
+    {
+      "i": 26,
+      "day": "Friday",
+      "period": 3
+    },
+    {
+      "i": 27,
+      "day": "Friday",
+      "period": 4
+    },
+    {
+      "i": 28,
+      "day": "Friday",
+      "period": 5
+    },
+    {
+      "i": 29,
+      "day": "Friday",
+      "period": 6
+    },
+    {
+      "i": 30,
+      "day": "Saturday",
+      "period": 1
+    },
+    {
+      "i": 31,
+      "day": "Saturday",
+      "period": 2
+    },
+    {
+      "i": 32,
+      "day": "Saturday",
+      "period": 3
+    },
+    {
+      "i": 33,
+      "day": "Saturday",
+      "period": 4
+    },
+    {
+      "i": 34,
+      "day": "Saturday",
+      "period": 5
+    },
+    {
+      "i": 35,
+      "day": "Saturday",
+      "period": 6
+    }
+  ],
+  "lunchAfter": 3,
+  "sections": [
+    {
+      "id": "BCA-1-A",
+      "year": 1,
+      "slotIds": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        6,
+        7,
+        8,
+        9,
+        10,
+        12,
+        13,
+        14,
+        15,
+        16,
+        18,
+        19,
+        20,
+        21,
+        22,
+        24,
+        25,
+        26,
+        27,
+        28,
+        30,
+        31,
+        32,
+        33,
+        34
+      ]
+    },
+    {
+      "id": "BCA-1-B",
+      "year": 1,
+      "slotIds": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        6,
+        7,
+        8,
+        9,
+        10,
+        12,
+        13,
+        14,
+        15,
+        16,
+        18,
+        19,
+        20,
+        21,
+        22,
+        24,
+        25,
+        26,
+        27,
+        28,
+        30,
+        31,
+        32,
+        33,
+        34
+      ]
+    },
+    {
+      "id": "BCA-1-C",
+      "year": 1,
+      "slotIds": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        6,
+        7,
+        8,
+        9,
+        10,
+        12,
+        13,
+        14,
+        15,
+        16,
+        18,
+        19,
+        20,
+        21,
+        22,
+        24,
+        25,
+        26,
+        27,
+        28,
+        30,
+        31,
+        32,
+        33,
+        34
+      ]
+    },
+    {
+      "id": "BCA-1-D",
+      "year": 1,
+      "slotIds": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        6,
+        7,
+        8,
+        9,
+        10,
+        12,
+        13,
+        14,
+        15,
+        16,
+        18,
+        19,
+        20,
+        21,
+        22,
+        24,
+        25,
+        26,
+        27,
+        28,
+        30,
+        31,
+        32,
+        33,
+        34
+      ]
+    },
+    {
+      "id": "BCA-2-A",
+      "year": 2,
+      "slotIds": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11,
+        12,
+        13,
+        14,
+        15,
+        16,
+        17,
+        18,
+        19,
+        20,
+        21,
+        22,
+        23,
+        24,
+        25,
+        26,
+        27,
+        28,
+        29,
+        30,
+        31,
+        32,
+        33,
+        34
+      ]
+    },
+    {
+      "id": "BCA-2-B",
+      "year": 2,
+      "slotIds": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11,
+        12,
+        13,
+        14,
+        15,
+        16,
+        17,
+        18,
+        19,
+        20,
+        21,
+        22,
+        23,
+        24,
+        25,
+        26,
+        27,
+        28,
+        29,
+        30,
+        31,
+        32,
+        33,
+        34
+      ]
+    },
+    {
+      "id": "BCA-2-C",
+      "year": 2,
+      "slotIds": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11,
+        12,
+        13,
+        14,
+        15,
+        16,
+        17,
+        18,
+        19,
+        20,
+        21,
+        22,
+        23,
+        24,
+        25,
+        26,
+        27,
+        28,
+        29,
+        30,
+        31,
+        32,
+        33,
+        34
+      ]
+    },
+    {
+      "id": "BCA-2-D",
+      "year": 2,
+      "slotIds": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11,
+        12,
+        13,
+        14,
+        15,
+        16,
+        17,
+        18,
+        19,
+        20,
+        21,
+        22,
+        23,
+        24,
+        25,
+        26,
+        27,
+        28,
+        29,
+        30,
+        31,
+        32,
+        33,
+        34
+      ]
+    },
+    {
+      "id": "BCA-3-A",
+      "year": 3,
+      "slotIds": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11,
+        12,
+        13,
+        14,
+        15,
+        16,
+        17,
+        18,
+        19,
+        20,
+        21,
+        22,
+        23,
+        24,
+        25,
+        26,
+        27,
+        28,
+        29,
+        30,
+        31,
+        32,
+        33,
+        34
+      ]
+    },
+    {
+      "id": "BCA-3-B",
+      "year": 3,
+      "slotIds": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11,
+        12,
+        13,
+        14,
+        15,
+        16,
+        17,
+        18,
+        19,
+        20,
+        21,
+        22,
+        23,
+        24,
+        25,
+        26,
+        27,
+        28,
+        29,
+        30,
+        31,
+        32,
+        33,
+        34
+      ]
+    },
+    {
+      "id": "BCA-3-C",
+      "year": 3,
+      "slotIds": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11,
+        12,
+        13,
+        14,
+        15,
+        16,
+        17,
+        18,
+        19,
+        20,
+        21,
+        22,
+        23,
+        24,
+        25,
+        26,
+        27,
+        28,
+        29,
+        30,
+        31,
+        32,
+        33,
+        34
+      ]
+    }
+  ],
+  "teachers": [
+    {
+      "id": "dr-mohan",
+      "pool": false,
+      "maxPerDay": 4,
+      "maxPerWeek": 24,
+      "unavailableSlotIds": []
+    },
+    {
+      "id": "dr-ravi",
+      "pool": false,
+      "maxPerDay": 4,
+      "maxPerWeek": 24,
+      "unavailableSlotIds": []
+    },
+    {
+      "id": "dr-sunita",
+      "pool": false,
+      "maxPerDay": 4,
+      "maxPerWeek": 24,
+      "unavailableSlotIds": []
+    },
+    {
+      "id": "dr-pranav-v",
+      "pool": false,
+      "maxPerDay": 4,
+      "maxPerWeek": 24,
+      "unavailableSlotIds": []
+    },
+    {
+      "id": "dr-pradeep",
+      "pool": false,
+      "maxPerDay": 4,
+      "maxPerWeek": 24,
+      "unavailableSlotIds": []
+    },
+    {
+      "id": "ms-vidya",
+      "pool": false,
+      "maxPerDay": 4,
+      "maxPerWeek": 24,
+      "unavailableSlotIds": []
+    },
+    {
+      "id": "mr-samar",
+      "pool": false,
+      "maxPerDay": 4,
+      "maxPerWeek": 24,
+      "unavailableSlotIds": []
+    },
+    {
+      "id": "ms-siya",
+      "pool": false,
+      "maxPerDay": 4,
+      "maxPerWeek": 24,
+      "unavailableSlotIds": []
+    },
+    {
+      "id": "ms-sara",
+      "pool": false,
+      "maxPerDay": 4,
+      "maxPerWeek": 24,
+      "unavailableSlotIds": []
+    },
+    {
+      "id": "ms-anaya",
+      "pool": false,
+      "maxPerDay": 4,
+      "maxPerWeek": 24,
+      "unavailableSlotIds": []
+    },
+    {
+      "id": "mr-rohan",
+      "pool": false,
+      "maxPerDay": 4,
+      "maxPerWeek": 24,
+      "unavailableSlotIds": []
+    },
+    {
+      "id": "mr-aarav",
+      "pool": false,
+      "maxPerDay": 4,
+      "maxPerWeek": 24,
+      "unavailableSlotIds": []
+    },
+    {
+      "id": "fr-joseph",
+      "pool": false,
+      "maxPerDay": 4,
+      "maxPerWeek": 24,
+      "unavailableSlotIds": []
+    },
+    {
+      "id": "new-teacher-01",
+      "pool": false,
+      "maxPerDay": 4,
+      "maxPerWeek": 24,
+      "unavailableSlotIds": []
+    },
+    {
+      "id": "pool-english",
+      "pool": true,
+      "maxPerDay": 99,
+      "maxPerWeek": 999,
+      "unavailableSlotIds": []
+    },
+    {
+      "id": "pool-mdc",
+      "pool": true,
+      "maxPerDay": 99,
+      "maxPerWeek": 999,
+      "unavailableSlotIds": []
+    },
+    {
+      "id": "pool-evs",
+      "pool": true,
+      "maxPerDay": 99,
+      "maxPerWeek": 999,
+      "unavailableSlotIds": []
+    },
+    {
+      "id": "pool-bba",
+      "pool": true,
+      "maxPerDay": 99,
+      "maxPerWeek": 999,
+      "unavailableSlotIds": []
+    },
+    {
+      "id": "pool-hindi",
+      "pool": true,
+      "maxPerDay": 99,
+      "maxPerWeek": 999,
+      "unavailableSlotIds": []
+    },
+    {
+      "id": "pool-psychology",
+      "pool": true,
+      "maxPerDay": 99,
+      "maxPerWeek": 999,
+      "unavailableSlotIds": []
+    },
+    {
+      "id": "pool-commerce",
+      "pool": true,
+      "maxPerDay": 99,
+      "maxPerWeek": 999,
+      "unavailableSlotIds": []
+    }
+  ],
+  "rooms": [
+    {
+      "id": "R-401",
+      "kind": "room",
+      "shared": false
+    },
+    {
+      "id": "R-402",
+      "kind": "room",
+      "shared": false
+    },
+    {
+      "id": "R-403",
+      "kind": "room",
+      "shared": false
+    },
+    {
+      "id": "R-404",
+      "kind": "room",
+      "shared": false
+    },
+    {
+      "id": "R-405",
+      "kind": "room",
+      "shared": false
+    },
+    {
+      "id": "R-406",
+      "kind": "room",
+      "shared": false
+    },
+    {
+      "id": "R-407",
+      "kind": "room",
+      "shared": false
+    },
+    {
+      "id": "R-408",
+      "kind": "room",
+      "shared": false
+    },
+    {
+      "id": "R-409",
+      "kind": "room",
+      "shared": false
+    },
+    {
+      "id": "R-410",
+      "kind": "room",
+      "shared": false
+    },
+    {
+      "id": "R-411",
+      "kind": "room",
+      "shared": false
+    },
+    {
+      "id": "LAB-1",
+      "kind": "lab",
+      "shared": false
+    },
+    {
+      "id": "LAB-2",
+      "kind": "lab",
+      "shared": false
+    },
+    {
+      "id": "LAB-3",
+      "kind": "lab",
+      "shared": false
+    },
+    {
+      "id": "LAB-4",
+      "kind": "lab",
+      "shared": false
+    }
+  ],
+  "classes": [
+    {
+      "id": "BCA-1-A::PSTC",
+      "sectionId": "BCA-1-A",
+      "subjectId": "PSTC",
+      "kind": "theory",
+      "teacherId": "dr-mohan",
+      "periods": 3,
+      "roomId": "R-401",
+      "roomKind": "room",
+      "preferredPeriods": [],
+      "avoidPeriods": [],
+      "combinedWithSectionId": null
+    },
+    {
+      "id": "BCA-1-A::PSTCL",
+      "sectionId": "BCA-1-A",
+      "subjectId": "PSTCL",
+      "kind": "lab",
+      "teacherId": "dr-mohan",
+      "periods": 4,
+      "roomId": null,
+      "roomKind": "lab",
+      "preferredPeriods": [],
+      "avoidPeriods": [],
+      "combinedWithSectionId": null
+    },
+    {
+      "id": "BCA-1-A::OS",
+      "sectionId": "BCA-1-A",
+      "subjectId": "OS",
+      "kind": "theory",
+      "teacherId": "dr-ravi",
+      "periods": 3,
+      "roomId": "R-401",
+      "roomKind": "room",
+      "preferredPeriods": [],
+      "avoidPeriods": [],
+      "combinedWithSectionId": null
+    },
+    {
+      "id": "BCA-1-A::OSL",
+      "sectionId": "BCA-1-A",
+      "subjectId": "OSL",
+      "kind": "lab",
+      "teacherId": "dr-ravi",
+      "periods": 2,
+      "roomId": null,
+      "roomKind": "lab",
+      "preferredPeriods": [],
+      "avoidPeriods": [],
+      "combinedWithSectionId": null
+    },
+    {
+      "id": "BCA-1-A::MFCS",
+      "sectionId": "BCA-1-A",
+      "subjectId": "MFCS",
+      "kind": "theory",
+      "teacherId": "mr-aarav",
+      "periods": 4,
+      "roomId": "R-401",
+      "roomKind": "room",
+      "preferredPeriods": [],
+      "avoidPeriods": [],
+      "combinedWithSectionId": null
+    },
+    {
+      "id": "BCA-1-A::FE",
+      "sectionId": "BCA-1-A",
+      "subjectId": "FE",
+      "kind": "theory",
+      "teacherId": "pool-english",
+      "periods": 2,
+      "roomId": "R-401",
+      "roomKind": "room",
+      "preferredPeriods": [],
+      "avoidPeriods": [],
+      "combinedWithSectionId": null
+    },
+    {
+      "id": "BCA-1-A::GSS",
+      "sectionId": "BCA-1-A",
+      "subjectId": "GSS",
+      "kind": "theory",
+      "teacherId": "pool-mdc",
+      "periods": 3,
+      "roomId": "R-401",
+      "roomKind": "room",
+      "preferredPeriods": [],
+      "avoidPeriods": [],
+      "combinedWithSectionId": null
+    },
+    {
+      "id": "BCA-1-A::EVS",
+      "sectionId": "BCA-1-A",
+      "subjectId": "EVS",
+      "kind": "theory",
+      "teacherId": "pool-evs",
+      "periods": 2,
+      "roomId": "R-401",
+      "roomKind": "room",
+      "preferredPeriods": [],
+      "avoidPeriods": [],
+      "combinedWithSectionId": null
+    },
+    {
+      "id": "BCA-1-B::PSTC",
+      "sectionId": "BCA-1-B",
+      "subjectId": "PSTC",
+      "kind": "theory",
+      "teacherId": "ms-sara",
+      "periods": 3,
+      "roomId": "R-402",
+      "roomKind": "room",
+      "preferredPeriods": [],
+      "avoidPeriods": [],
+      "combinedWithSectionId": null
+    },
+    {
+      "id": "BCA-1-B::PSTCL",
+      "sectionId": "BCA-1-B",
+      "subjectId": "PSTCL",
+      "kind": "lab",
+      "teacherId": "ms-sara",
+      "periods": 4,
+      "roomId": null,
+      "roomKind": "lab",
+      "preferredPeriods": [],
+      "avoidPeriods": [],
+      "combinedWithSectionId": null
+    },
+    {
+      "id": "BCA-1-B::OS",
+      "sectionId": "BCA-1-B",
+      "subjectId": "OS",
+      "kind": "theory",
+      "teacherId": "dr-sunita",
+      "periods": 3,
+      "roomId": "R-402",
+      "roomKind": "room",
+      "preferredPeriods": [],
+      "avoidPeriods": [],
+      "combinedWithSectionId": null
+    },
+    {
+      "id": "BCA-1-B::OSL",
+      "sectionId": "BCA-1-B",
+      "subjectId": "OSL",
+      "kind": "lab",
+      "teacherId": "dr-sunita",
+      "periods": 2,
+      "roomId": null,
+      "roomKind": "lab",
+      "preferredPeriods": [],
+      "avoidPeriods": [],
+      "combinedWithSectionId": null
+    },
+    {
+      "id": "BCA-1-B::MFCS",
+      "sectionId": "BCA-1-B",
+      "subjectId": "MFCS",
+      "kind": "theory",
+      "teacherId": "mr-aarav",
+      "periods": 4,
+      "roomId": "R-402",
+      "roomKind": "room",
+      "preferredPeriods": [],
+      "avoidPeriods": [],
+      "combinedWithSectionId": null
+    },
+    {
+      "id": "BCA-1-B::FE",
+      "sectionId": "BCA-1-B",
+      "subjectId": "FE",
+      "kind": "theory",
+      "teacherId": "pool-english",
+      "periods": 2,
+      "roomId": "R-402",
+      "roomKind": "room",
+      "preferredPeriods": [],
+      "avoidPeriods": [],
+      "combinedWithSectionId": null
+    },
+    {
+      "id": "BCA-1-B::GSS",
+      "sectionId": "BCA-1-B",
+      "subjectId": "GSS",
+      "kind": "theory",
+      "teacherId": "pool-mdc",
+      "periods": 3,
+      "roomId": "R-402",
+      "roomKind": "room",
+      "preferredPeriods": [],
+      "avoidPeriods": [],
+      "combinedWithSectionId": null
+    },
+    {
+      "id": "BCA-1-B::EVS",
+      "sectionId": "BCA-1-B",
+      "subjectId": "EVS",
+      "kind": "theory",
+      "teacherId": "pool-evs",
+      "periods": 2,
+      "roomId": "R-402",
+      "roomKind": "room",
+      "preferredPeriods": [],
+      "avoidPeriods": [],
+      "combinedWithSectionId": null
+    },
+    {
+      "id": "BCA-1-C::PSTC",
+      "sectionId": "BCA-1-C",
+      "subjectId": "PSTC",
+      "kind": "theory",
+      "teacherId": "dr-pradeep",
+      "periods": 3,
+      "roomId": "R-403",
+      "roomKind": "room",
+      "preferredPeriods": [],
+      "avoidPeriods": [],
+      "combinedWithSectionId": null
+    },
+    {
+      "id": "BCA-1-C::PSTCL",
+      "sectionId": "BCA-1-C",
+      "subjectId": "PSTCL",
+      "kind": "lab",
+      "teacherId": "dr-pradeep",
+      "periods": 4,
+      "roomId": null,
+      "roomKind": "lab",
+      "preferredPeriods": [],
+      "avoidPeriods": [],
+      "combinedWithSectionId": null
+    },
+    {
+      "id": "BCA-1-C::OS",
+      "sectionId": "BCA-1-C",
+      "subjectId": "OS",
+      "kind": "theory",
+      "teacherId": "ms-sara",
+      "periods": 3,
+      "roomId": "R-403",
+      "roomKind": "room",
+      "preferredPeriods": [],
+      "avoidPeriods": [],
+      "combinedWithSectionId": null
+    },
+    {
+      "id": "BCA-1-C::OSL",
+      "sectionId": "BCA-1-C",
+      "subjectId": "OSL",
+      "kind": "lab",
+      "teacherId": "ms-sara",
+      "periods": 2,
+      "roomId": null,
+      "roomKind": "lab",
+      "preferredPeriods": [],
+      "avoidPeriods": [],
+      "combinedWithSectionId": null
+    },
+    {
+      "id": "BCA-1-C::MFCS",
+      "sectionId": "BCA-1-C",
+      "subjectId": "MFCS",
+      "kind": "theory",
+      "teacherId": "mr-aarav",
+      "periods": 4,
+      "roomId": "R-403",
+      "roomKind": "room",
+      "preferredPeriods": [],
+      "avoidPeriods": [],
+      "combinedWithSectionId": null
+    },
+    {
+      "id": "BCA-1-C::FE",
+      "sectionId": "BCA-1-C",
+      "subjectId": "FE",
+      "kind": "theory",
+      "teacherId": "pool-english",
+      "periods": 2,
+      "roomId": "R-403",
+      "roomKind": "room",
+      "preferredPeriods": [],
+      "avoidPeriods": [],
+      "combinedWithSectionId": null
+    },
+    {
+      "id": "BCA-1-C::GSS",
+      "sectionId": "BCA-1-C",
+      "subjectId": "GSS",
+      "kind": "theory",
+      "teacherId": "pool-mdc",
+      "periods": 3,
+      "roomId": "R-403",
+      "roomKind": "room",
+      "preferredPeriods": [],
+      "avoidPeriods": [],
+      "combinedWithSectionId": null
+    },
+    {
+      "id": "BCA-1-C::EVS",
+      "sectionId": "BCA-1-C",
+      "subjectId": "EVS",
+      "kind": "theory",
+      "teacherId": "pool-evs",
+      "periods": 2,
+      "roomId": "R-403",
+      "roomKind": "room",
+      "preferredPeriods": [],
+      "avoidPeriods": [],
+      "combinedWithSectionId": null
+    },
+    {
+      "id": "BCA-1-D::PSTC",
+      "sectionId": "BCA-1-D",
+      "subjectId": "PSTC",
+      "kind": "theory",
+      "teacherId": "ms-anaya",
+      "periods": 3,
+      "roomId": "R-404",
+      "roomKind": "room",
+      "preferredPeriods": [],
+      "avoidPeriods": [],
+      "combinedWithSectionId": null
+    },
+    {
+      "id": "BCA-1-D::PSTCL",
+      "sectionId": "BCA-1-D",
+      "subjectId": "PSTCL",
+      "kind": "lab",
+      "teacherId": "ms-anaya",
+      "periods": 4,
+      "roomId": null,
+      "roomKind": "lab",
+      "preferredPeriods": [],
+      "avoidPeriods": [],
+      "combinedWithSectionId": null
+    },
+    {
+      "id": "BCA-1-D::OS",
+      "sectionId": "BCA-1-D",
+      "subjectId": "OS",
+      "kind": "theory",
+      "teacherId": "mr-rohan",
+      "periods": 3,
+      "roomId": "R-404",
+      "roomKind": "room",
+      "preferredPeriods": [],
+      "avoidPeriods": [],
+      "combinedWithSectionId": null
+    },
+    {
+      "id": "BCA-1-D::OSL",
+      "sectionId": "BCA-1-D",
+      "subjectId": "OSL",
+      "kind": "lab",
+      "teacherId": "mr-rohan",
+      "periods": 2,
+      "roomId": null,
+      "roomKind": "lab",
+      "preferredPeriods": [],
+      "avoidPeriods": [],
+      "combinedWithSectionId": null
+    },
+    {
+      "id": "BCA-1-D::MFCS",
+      "sectionId": "BCA-1-D",
+      "subjectId": "MFCS",
+      "kind": "theory",
+      "teacherId": "mr-aarav",
+      "periods": 4,
+      "roomId": "R-404",
+      "roomKind": "room",
+      "preferredPeriods": [],
+      "avoidPeriods": [],
+      "combinedWithSectionId": null
+    },
+    {
+      "id": "BCA-1-D::FE",
+      "sectionId": "BCA-1-D",
+      "subjectId": "FE",
+      "kind": "theory",
+      "teacherId": "pool-english",
+      "periods": 2,
+      "roomId": "R-404",
+      "roomKind": "room",
+      "preferredPeriods": [],
+      "avoidPeriods": [],
+      "combinedWithSectionId": null
+    },
+    {
+      "id": "BCA-1-D::GSS",
+      "sectionId": "BCA-1-D",
+      "subjectId": "GSS",
+      "kind": "theory",
+      "teacherId": "pool-mdc",
+      "periods": 3,
+      "roomId": "R-404",
+      "roomKind": "room",
+      "preferredPeriods": [],
+      "avoidPeriods": [],
+      "combinedWithSectionId": null
+    },
+    {
+      "id": "BCA-1-D::EVS",
+      "sectionId": "BCA-1-D",
+      "subjectId": "EVS",
+      "kind": "theory",
+      "teacherId": "pool-evs",
+      "periods": 2,
+      "roomId": "R-404",
+      "roomKind": "room",
+      "preferredPeriods": [],
+      "avoidPeriods": [],
+      "combinedWithSectionId": null
+    },
+    {
+      "id": "BCA-2-A::RDBMS",
+      "sectionId": "BCA-2-A",
+      "subjectId": "RDBMS",
+      "kind": "theory",
+      "teacherId": "mr-rohan",
+      "periods": 3,
+      "roomId": "R-405",
+      "roomKind": "room",
+      "preferredPeriods": [],
+      "avoidPeriods": [],
+      "combinedWithSectionId": null
+    },
+    {
+      "id": "BCA-2-A::RDBMSL",
+      "sectionId": "BCA-2-A",
+      "subjectId": "RDBMSL",
+      "kind": "lab",
+      "teacherId": "mr-rohan",
+      "periods": 4,
+      "roomId": null,
+      "roomKind": "lab",
+      "preferredPeriods": [],
+      "avoidPeriods": [],
+      "combinedWithSectionId": null
+    },
+    {
+      "id": "BCA-2-A::DAA",
+      "sectionId": "BCA-2-A",
+      "subjectId": "DAA",
+      "kind": "theory",
+      "teacherId": "dr-pradeep",
+      "periods": 3,
+      "roomId": "R-405",
+      "roomKind": "room",
+      "preferredPeriods": [],
+      "avoidPeriods": [],
+      "combinedWithSectionId": null
+    },
+    {
+      "id": "BCA-2-A::PS",
+      "sectionId": "BCA-2-A",
+      "subjectId": "PS",
+      "kind": "theory",
+      "teacherId": "new-teacher-01",
+      "periods": 4,
+      "roomId": "R-405",
+      "roomKind": "room",
+      "preferredPeriods": [],
+      "avoidPeriods": [],
+      "combinedWithSectionId": null
+    },
+    {
+      "id": "BCA-2-A::PY",
+      "sectionId": "BCA-2-A",
+      "subjectId": "PY",
+      "kind": "theory",
+      "teacherId": "dr-mohan",
+      "periods": 2,
+      "roomId": "R-405",
+      "roomKind": "room",
+      "preferredPeriods": [],
+      "avoidPeriods": [],
+      "combinedWithSectionId": null
+    },
+    {
+      "id": "BCA-2-A::PYL",
+      "sectionId": "BCA-2-A",
+      "subjectId": "PYL",
+      "kind": "lab",
+      "teacherId": "dr-mohan",
+      "periods": 4,
+      "roomId": null,
+      "roomKind": "lab",
+      "preferredPeriods": [],
+      "avoidPeriods": [],
+      "combinedWithSectionId": null
+    },
+    {
+      "id": "BCA-2-A::OB",
+      "sectionId": "BCA-2-A",
+      "subjectId": "OB",
+      "kind": "theory",
+      "teacherId": "pool-bba",
+      "periods": 3,
+      "roomId": "R-405",
+      "roomKind": "room",
+      "preferredPeriods": [],
+      "avoidPeriods": [],
+      "combinedWithSectionId": null
+    },
+    {
+      "id": "BCA-2-A::HIN",
+      "sectionId": "BCA-2-A",
+      "subjectId": "HIN",
+      "kind": "theory",
+      "teacherId": "pool-hindi",
+      "periods": 2,
+      "roomId": "R-405",
+      "roomKind": "room",
+      "preferredPeriods": [],
+      "avoidPeriods": [],
+      "combinedWithSectionId": null
+    },
+    {
+      "id": "BCA-2-A::UHV",
+      "sectionId": "BCA-2-A",
+      "subjectId": "UHV",
+      "kind": "theory",
+      "teacherId": "pool-psychology",
+      "periods": 2,
+      "roomId": "R-405",
+      "roomKind": "room",
+      "preferredPeriods": [],
+      "avoidPeriods": [],
+      "combinedWithSectionId": null
+    },
+    {
+      "id": "BCA-2-B::RDBMS",
+      "sectionId": "BCA-2-B",
+      "subjectId": "RDBMS",
+      "kind": "theory",
+      "teacherId": "ms-siya",
+      "periods": 3,
+      "roomId": "R-406",
+      "roomKind": "room",
+      "preferredPeriods": [],
+      "avoidPeriods": [],
+      "combinedWithSectionId": null
+    },
+    {
+      "id": "BCA-2-B::RDBMSL",
+      "sectionId": "BCA-2-B",
+      "subjectId": "RDBMSL",
+      "kind": "lab",
+      "teacherId": "ms-siya",
+      "periods": 4,
+      "roomId": null,
+      "roomKind": "lab",
+      "preferredPeriods": [],
+      "avoidPeriods": [],
+      "combinedWithSectionId": null
+    },
+    {
+      "id": "BCA-2-B::DAA",
+      "sectionId": "BCA-2-B",
+      "subjectId": "DAA",
+      "kind": "theory",
+      "teacherId": "mr-samar",
+      "periods": 3,
+      "roomId": "R-406",
+      "roomKind": "room",
+      "preferredPeriods": [],
+      "avoidPeriods": [],
+      "combinedWithSectionId": null
+    },
+    {
+      "id": "BCA-2-B::PS",
+      "sectionId": "BCA-2-B",
+      "subjectId": "PS",
+      "kind": "theory",
+      "teacherId": "new-teacher-01",
+      "periods": 4,
+      "roomId": "R-406",
+      "roomKind": "room",
+      "preferredPeriods": [],
+      "avoidPeriods": [],
+      "combinedWithSectionId": null
+    },
+    {
+      "id": "BCA-2-B::PY",
+      "sectionId": "BCA-2-B",
+      "subjectId": "PY",
+      "kind": "theory",
+      "teacherId": "mr-samar",
+      "periods": 2,
+      "roomId": "R-406",
+      "roomKind": "room",
+      "preferredPeriods": [],
+      "avoidPeriods": [],
+      "combinedWithSectionId": null
+    },
+    {
+      "id": "BCA-2-B::PYL",
+      "sectionId": "BCA-2-B",
+      "subjectId": "PYL",
+      "kind": "lab",
+      "teacherId": "mr-samar",
+      "periods": 4,
+      "roomId": null,
+      "roomKind": "lab",
+      "preferredPeriods": [],
+      "avoidPeriods": [],
+      "combinedWithSectionId": null
+    },
+    {
+      "id": "BCA-2-B::FENG",
+      "sectionId": "BCA-2-B",
+      "subjectId": "FENG",
+      "kind": "theory",
+      "teacherId": "ms-siya",
+      "periods": 2,
+      "roomId": "R-406",
+      "roomKind": "room",
+      "preferredPeriods": [],
+      "avoidPeriods": [],
+      "combinedWithSectionId": null
+    },
+    {
+      "id": "BCA-2-B::OB",
+      "sectionId": "BCA-2-B",
+      "subjectId": "OB",
+      "kind": "theory",
+      "teacherId": "pool-bba",
+      "periods": 3,
+      "roomId": "R-406",
+      "roomKind": "room",
+      "preferredPeriods": [],
+      "avoidPeriods": [],
+      "combinedWithSectionId": null
+    },
+    {
+      "id": "BCA-2-B::HIN",
+      "sectionId": "BCA-2-B",
+      "subjectId": "HIN",
+      "kind": "theory",
+      "teacherId": "pool-hindi",
+      "periods": 2,
+      "roomId": "R-406",
+      "roomKind": "room",
+      "preferredPeriods": [],
+      "avoidPeriods": [],
+      "combinedWithSectionId": null
+    },
+    {
+      "id": "BCA-2-B::UHV",
+      "sectionId": "BCA-2-B",
+      "subjectId": "UHV",
+      "kind": "theory",
+      "teacherId": "pool-psychology",
+      "periods": 2,
+      "roomId": "R-406",
+      "roomKind": "room",
+      "preferredPeriods": [],
+      "avoidPeriods": [],
+      "combinedWithSectionId": null
+    },
+    {
+      "id": "BCA-2-C::RDBMS",
+      "sectionId": "BCA-2-C",
+      "subjectId": "RDBMS",
+      "kind": "theory",
+      "teacherId": "ms-sara",
+      "periods": 3,
+      "roomId": "R-407",
+      "roomKind": "room",
+      "preferredPeriods": [],
+      "avoidPeriods": [],
+      "combinedWithSectionId": null
+    },
+    {
+      "id": "BCA-2-C::RDBMSL",
+      "sectionId": "BCA-2-C",
+      "subjectId": "RDBMSL",
+      "kind": "lab",
+      "teacherId": "ms-sara",
+      "periods": 4,
+      "roomId": null,
+      "roomKind": "lab",
+      "preferredPeriods": [],
+      "avoidPeriods": [],
+      "combinedWithSectionId": null
+    },
+    {
+      "id": "BCA-2-C::DAA",
+      "sectionId": "BCA-2-C",
+      "subjectId": "DAA",
+      "kind": "theory",
+      "teacherId": "mr-samar",
+      "periods": 3,
+      "roomId": "R-407",
+      "roomKind": "room",
+      "preferredPeriods": [],
+      "avoidPeriods": [],
+      "combinedWithSectionId": null
+    },
+    {
+      "id": "BCA-2-C::PS",
+      "sectionId": "BCA-2-C",
+      "subjectId": "PS",
+      "kind": "theory",
+      "teacherId": "new-teacher-01",
+      "periods": 4,
+      "roomId": "R-407",
+      "roomKind": "room",
+      "preferredPeriods": [],
+      "avoidPeriods": [],
+      "combinedWithSectionId": null
+    },
+    {
+      "id": "BCA-2-C::PY",
+      "sectionId": "BCA-2-C",
+      "subjectId": "PY",
+      "kind": "theory",
+      "teacherId": "dr-sunita",
+      "periods": 2,
+      "roomId": "R-407",
+      "roomKind": "room",
+      "preferredPeriods": [],
+      "avoidPeriods": [],
+      "combinedWithSectionId": null
+    },
+    {
+      "id": "BCA-2-C::PYL",
+      "sectionId": "BCA-2-C",
+      "subjectId": "PYL",
+      "kind": "lab",
+      "teacherId": "dr-sunita",
+      "periods": 4,
+      "roomId": null,
+      "roomKind": "lab",
+      "preferredPeriods": [],
+      "avoidPeriods": [],
+      "combinedWithSectionId": null
+    },
+    {
+      "id": "BCA-2-C::FENG",
+      "sectionId": "BCA-2-C",
+      "subjectId": "FENG",
+      "kind": "theory",
+      "teacherId": "dr-pradeep",
+      "periods": 2,
+      "roomId": "R-407",
+      "roomKind": "room",
+      "preferredPeriods": [],
+      "avoidPeriods": [],
+      "combinedWithSectionId": null
+    },
+    {
+      "id": "BCA-2-C::OB",
+      "sectionId": "BCA-2-C",
+      "subjectId": "OB",
+      "kind": "theory",
+      "teacherId": "pool-bba",
+      "periods": 3,
+      "roomId": "R-407",
+      "roomKind": "room",
+      "preferredPeriods": [],
+      "avoidPeriods": [],
+      "combinedWithSectionId": null
+    },
+    {
+      "id": "BCA-2-C::HIN",
+      "sectionId": "BCA-2-C",
+      "subjectId": "HIN",
+      "kind": "theory",
+      "teacherId": "pool-hindi",
+      "periods": 2,
+      "roomId": "R-407",
+      "roomKind": "room",
+      "preferredPeriods": [],
+      "avoidPeriods": [],
+      "combinedWithSectionId": null
+    },
+    {
+      "id": "BCA-2-C::UHV",
+      "sectionId": "BCA-2-C",
+      "subjectId": "UHV",
+      "kind": "theory",
+      "teacherId": "pool-psychology",
+      "periods": 2,
+      "roomId": "R-407",
+      "roomKind": "room",
+      "preferredPeriods": [],
+      "avoidPeriods": [],
+      "combinedWithSectionId": null
+    },
+    {
+      "id": "BCA-2-D::RDBMS",
+      "sectionId": "BCA-2-D",
+      "subjectId": "RDBMS",
+      "kind": "theory",
+      "teacherId": "ms-anaya",
+      "periods": 3,
+      "roomId": "R-408",
+      "roomKind": "room",
+      "preferredPeriods": [],
+      "avoidPeriods": [],
+      "combinedWithSectionId": null
+    },
+    {
+      "id": "BCA-2-D::RDBMSL",
+      "sectionId": "BCA-2-D",
+      "subjectId": "RDBMSL",
+      "kind": "lab",
+      "teacherId": "ms-anaya",
+      "periods": 4,
+      "roomId": null,
+      "roomKind": "lab",
+      "preferredPeriods": [],
+      "avoidPeriods": [],
+      "combinedWithSectionId": null
+    },
+    {
+      "id": "BCA-2-D::DAA",
+      "sectionId": "BCA-2-D",
+      "subjectId": "DAA",
+      "kind": "theory",
+      "teacherId": "dr-pradeep",
+      "periods": 3,
+      "roomId": "R-408",
+      "roomKind": "room",
+      "preferredPeriods": [],
+      "avoidPeriods": [],
+      "combinedWithSectionId": null
+    },
+    {
+      "id": "BCA-2-D::PS",
+      "sectionId": "BCA-2-D",
+      "subjectId": "PS",
+      "kind": "theory",
+      "teacherId": "new-teacher-01",
+      "periods": 4,
+      "roomId": "R-408",
+      "roomKind": "room",
+      "preferredPeriods": [],
+      "avoidPeriods": [],
+      "combinedWithSectionId": null
+    },
+    {
+      "id": "BCA-2-D::PY",
+      "sectionId": "BCA-2-D",
+      "subjectId": "PY",
+      "kind": "theory",
+      "teacherId": "dr-ravi",
+      "periods": 2,
+      "roomId": "R-408",
+      "roomKind": "room",
+      "preferredPeriods": [],
+      "avoidPeriods": [],
+      "combinedWithSectionId": null
+    },
+    {
+      "id": "BCA-2-D::PYL",
+      "sectionId": "BCA-2-D",
+      "subjectId": "PYL",
+      "kind": "lab",
+      "teacherId": "dr-ravi",
+      "periods": 4,
+      "roomId": null,
+      "roomKind": "lab",
+      "preferredPeriods": [],
+      "avoidPeriods": [],
+      "combinedWithSectionId": null
+    },
+    {
+      "id": "BCA-2-D::FENG",
+      "sectionId": "BCA-2-D",
+      "subjectId": "FENG",
+      "kind": "theory",
+      "teacherId": "dr-pradeep",
+      "periods": 2,
+      "roomId": "R-408",
+      "roomKind": "room",
+      "preferredPeriods": [],
+      "avoidPeriods": [],
+      "combinedWithSectionId": null
+    },
+    {
+      "id": "BCA-2-D::OB",
+      "sectionId": "BCA-2-D",
+      "subjectId": "OB",
+      "kind": "theory",
+      "teacherId": "pool-bba",
+      "periods": 3,
+      "roomId": "R-408",
+      "roomKind": "room",
+      "preferredPeriods": [],
+      "avoidPeriods": [],
+      "combinedWithSectionId": null
+    },
+    {
+      "id": "BCA-2-D::HIN",
+      "sectionId": "BCA-2-D",
+      "subjectId": "HIN",
+      "kind": "theory",
+      "teacherId": "pool-hindi",
+      "periods": 2,
+      "roomId": "R-408",
+      "roomKind": "room",
+      "preferredPeriods": [],
+      "avoidPeriods": [],
+      "combinedWithSectionId": null
+    },
+    {
+      "id": "BCA-2-D::UHV",
+      "sectionId": "BCA-2-D",
+      "subjectId": "UHV",
+      "kind": "theory",
+      "teacherId": "pool-psychology",
+      "periods": 2,
+      "roomId": "R-408",
+      "roomKind": "room",
+      "preferredPeriods": [],
+      "avoidPeriods": [],
+      "combinedWithSectionId": null
+    },
+    {
+      "id": "BCA-3-A::VBN",
+      "sectionId": "BCA-3-A",
+      "subjectId": "VBN",
+      "kind": "theory",
+      "teacherId": "ms-anaya",
+      "periods": 4,
+      "roomId": "R-409",
+      "roomKind": "room",
+      "preferredPeriods": [],
+      "avoidPeriods": [],
+      "combinedWithSectionId": null
+    },
+    {
+      "id": "BCA-3-A::VBNL",
+      "sectionId": "BCA-3-A",
+      "subjectId": "VBNL",
+      "kind": "lab",
+      "teacherId": "ms-anaya",
+      "periods": 4,
+      "roomId": null,
+      "roomKind": "lab",
+      "preferredPeriods": [],
+      "avoidPeriods": [],
+      "combinedWithSectionId": null
+    },
+    {
+      "id": "BCA-3-A::GM",
+      "sectionId": "BCA-3-A",
+      "subjectId": "GM",
+      "kind": "theory",
+      "teacherId": "ms-vidya",
+      "periods": 4,
+      "roomId": "R-409",
+      "roomKind": "room",
+      "preferredPeriods": [],
+      "avoidPeriods": [],
+      "combinedWithSectionId": null
+    },
+    {
+      "id": "BCA-3-A::GML",
+      "sectionId": "BCA-3-A",
+      "subjectId": "GML",
+      "kind": "lab",
+      "teacherId": "ms-vidya",
+      "periods": 3,
+      "roomId": null,
+      "roomKind": "lab",
+      "preferredPeriods": [],
+      "avoidPeriods": [],
+      "combinedWithSectionId": null
+    },
+    {
+      "id": "BCA-3-A::CN",
+      "sectionId": "BCA-3-A",
+      "subjectId": "CN",
+      "kind": "theory",
+      "teacherId": "dr-pranav-v",
+      "periods": 4,
+      "roomId": "R-409",
+      "roomKind": "room",
+      "preferredPeriods": [],
+      "avoidPeriods": [],
+      "combinedWithSectionId": null
+    },
+    {
+      "id": "BCA-3-A::BAERP",
+      "sectionId": "BCA-3-A",
+      "subjectId": "BAERP",
+      "kind": "theory",
+      "teacherId": "pool-commerce",
+      "periods": 4,
+      "roomId": "R-409",
+      "roomKind": "room",
+      "preferredPeriods": [],
+      "avoidPeriods": [],
+      "combinedWithSectionId": null
+    },
+    {
+      "id": "BCA-3-B::VBN",
+      "sectionId": "BCA-3-B",
+      "subjectId": "VBN",
+      "kind": "theory",
+      "teacherId": "dr-ravi",
+      "periods": 4,
+      "roomId": "R-410",
+      "roomKind": "room",
+      "preferredPeriods": [],
+      "avoidPeriods": [],
+      "combinedWithSectionId": null
+    },
+    {
+      "id": "BCA-3-B::VBNL",
+      "sectionId": "BCA-3-B",
+      "subjectId": "VBNL",
+      "kind": "lab",
+      "teacherId": "dr-ravi",
+      "periods": 4,
+      "roomId": null,
+      "roomKind": "lab",
+      "preferredPeriods": [],
+      "avoidPeriods": [],
+      "combinedWithSectionId": null
+    },
+    {
+      "id": "BCA-3-B::GM",
+      "sectionId": "BCA-3-B",
+      "subjectId": "GM",
+      "kind": "theory",
+      "teacherId": "mr-samar",
+      "periods": 4,
+      "roomId": "R-410",
+      "roomKind": "room",
+      "preferredPeriods": [],
+      "avoidPeriods": [],
+      "combinedWithSectionId": null
+    },
+    {
+      "id": "BCA-3-B::GML",
+      "sectionId": "BCA-3-B",
+      "subjectId": "GML",
+      "kind": "lab",
+      "teacherId": "mr-samar",
+      "periods": 3,
+      "roomId": null,
+      "roomKind": "lab",
+      "preferredPeriods": [],
+      "avoidPeriods": [],
+      "combinedWithSectionId": null
+    },
+    {
+      "id": "BCA-3-B::CN",
+      "sectionId": "BCA-3-B",
+      "subjectId": "CN",
+      "kind": "theory",
+      "teacherId": "fr-joseph",
+      "periods": 4,
+      "roomId": "R-410",
+      "roomKind": "room",
+      "preferredPeriods": [],
+      "avoidPeriods": [],
+      "combinedWithSectionId": null
+    },
+    {
+      "id": "BCA-3-B::BAERP",
+      "sectionId": "BCA-3-B",
+      "subjectId": "BAERP",
+      "kind": "theory",
+      "teacherId": "pool-commerce",
+      "periods": 4,
+      "roomId": "R-410",
+      "roomKind": "room",
+      "preferredPeriods": [],
+      "avoidPeriods": [],
+      "combinedWithSectionId": null
+    },
+    {
+      "id": "BCA-3-C::VBN",
+      "sectionId": "BCA-3-C",
+      "subjectId": "VBN",
+      "kind": "theory",
+      "teacherId": "ms-vidya",
+      "periods": 4,
+      "roomId": "R-411",
+      "roomKind": "room",
+      "preferredPeriods": [],
+      "avoidPeriods": [],
+      "combinedWithSectionId": null
+    },
+    {
+      "id": "BCA-3-C::VBNL",
+      "sectionId": "BCA-3-C",
+      "subjectId": "VBNL",
+      "kind": "lab",
+      "teacherId": "ms-vidya",
+      "periods": 4,
+      "roomId": null,
+      "roomKind": "lab",
+      "preferredPeriods": [],
+      "avoidPeriods": [],
+      "combinedWithSectionId": null
+    },
+    {
+      "id": "BCA-3-C::GM",
+      "sectionId": "BCA-3-C",
+      "subjectId": "GM",
+      "kind": "theory",
+      "teacherId": "ms-siya",
+      "periods": 4,
+      "roomId": "R-411",
+      "roomKind": "room",
+      "preferredPeriods": [],
+      "avoidPeriods": [],
+      "combinedWithSectionId": null
+    },
+    {
+      "id": "BCA-3-C::GML",
+      "sectionId": "BCA-3-C",
+      "subjectId": "GML",
+      "kind": "lab",
+      "teacherId": "ms-siya",
+      "periods": 3,
+      "roomId": null,
+      "roomKind": "lab",
+      "preferredPeriods": [],
+      "avoidPeriods": [],
+      "combinedWithSectionId": null
+    },
+    {
+      "id": "BCA-3-C::CN",
+      "sectionId": "BCA-3-C",
+      "subjectId": "CN",
+      "kind": "theory",
+      "teacherId": "dr-sunita",
+      "periods": 4,
+      "roomId": "R-411",
+      "roomKind": "room",
+      "preferredPeriods": [],
+      "avoidPeriods": [],
+      "combinedWithSectionId": null
+    },
+    {
+      "id": "BCA-3-C::BAERP",
+      "sectionId": "BCA-3-C",
+      "subjectId": "BAERP",
+      "kind": "theory",
+      "teacherId": "pool-commerce",
+      "periods": 4,
+      "roomId": "R-411",
+      "roomKind": "room",
+      "preferredPeriods": [],
+      "avoidPeriods": [],
+      "combinedWithSectionId": null
+    }
+  ],
+  "locked": [],
+  "rules": [
+    {
+      "id": "teacher-clash",
+      "weight": 100,
+      "params": {}
+    },
+    {
+      "id": "room-clash",
+      "weight": 100,
+      "params": {}
+    },
+    {
+      "id": "teacher-unavailable",
+      "weight": 100,
+      "params": {}
+    },
+    {
+      "id": "required-classes",
+      "weight": 100,
+      "params": {}
+    },
+    {
+      "id": "teacher-assigned",
+      "weight": 95,
+      "params": {}
+    },
+    {
+      "id": "room-assigned",
+      "weight": 95,
+      "params": {}
+    },
+    {
+      "id": "lab-in-lab",
+      "weight": 90,
+      "params": {}
+    },
+    {
+      "id": "teacher-daily-load",
+      "weight": 90,
+      "params": {
+        "max": 4
+      }
+    },
+    {
+      "id": "teacher-weekly-load",
+      "weight": 85,
+      "params": {
+        "max": 24
+      }
+    },
+    {
+      "id": "subject-once-a-day",
+      "weight": 85,
+      "params": {}
+    },
+    {
+      "id": "no-first-period-free",
+      "weight": 80,
+      "params": {}
+    },
+    {
+      "id": "no-double-free",
+      "weight": 75,
+      "params": {}
+    },
+    {
+      "id": "teacher-load-fairness",
+      "weight": 65,
+      "params": {
+        "spread": 5
+      }
+    },
+    {
+      "id": "free-period-fairness",
+      "weight": 60,
+      "params": {
+        "spread": 3
+      }
+    },
+    {
+      "id": "free-period-placement",
+      "weight": 55,
+      "params": {
+        "lunchAfter": 3
+      }
+    },
+    {
+      "id": "teacher-breaks",
+      "weight": 35,
+      "params": {
+        "max": 3
+      }
+    },
+    {
+      "id": "preferred-periods",
+      "weight": 40,
+      "params": {}
+    },
+    {
+      "id": "teacher-day-balance",
+      "weight": 45,
+      "params": {
+        "spread": 2
+      }
+    }
+  ],
+  "timeLimitSeconds": 60,
+  "workers": 8,
+  "seed": 0
+}
