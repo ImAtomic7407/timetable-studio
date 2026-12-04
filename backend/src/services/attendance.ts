@@ -1,10 +1,12 @@
-import { Prisma, TimetableStage, type AttendanceMark, type AttendanceMethod, type AttendanceStatus, type LeavePart } from "@prisma/client";
+import { Prisma, type AttendanceMark, type AttendanceMethod, type AttendanceStatus, type LeavePart } from "@prisma/client";
 import { DAYS, parseCellKey, teacherCodeFor, type Day, type Timetable, type Teacher } from "@core";
 import { prisma } from "../db/client.js";
-import { mapDbToTimetable } from "./timetables/repository.js";
+import { fromTimetable, publishedTimetable } from "./publishedTimetable.js";
 import { recordAudit } from "./audit.js";
 import { findCard, QR_PREFIX } from "./qr.js";
 import { NotFoundError, ServiceError, ValidationError } from "./errors.js";
+import { getSettings, patchSettings, type DeskMarking } from "./face.js";
+import { linkKeys, teacherIdFor } from "./teacherKeys.js";
 
 /**
  * Teacher attendance. The registrar opens the attendance screen, starts
@@ -33,14 +35,16 @@ const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 const TIME_RE = /^([01]\d|2[0-3]):[0-5]\d$/;
 
 /** Monday..Saturday for a "YYYY-MM-DD", or null on a Sunday. */
-function weekdayOf(date: string): Day | null {
+export function weekdayOf(date: string): Day | null {
   const [y, m, d] = date.split("-").map(Number);
   const js = new Date(y, m - 1, d).getDay(); // 0 = Sunday
   return js === 0 ? null : DAYS[js - 1];
 }
 
 export function checkDate(date: string) {
-  if (!DATE_RE.test(date) || Number.isNaN(new Date(date).getTime())) {
+  // The round trip turns away days that do not exist, such as 2026-02-30.
+  const at = DATE_RE.test(date) ? new Date(`${date}T00:00:00.000Z`) : null;
+  if (!at || Number.isNaN(at.getTime()) || at.toISOString().slice(0, 10) !== date) {
     throw new ValidationError("date must look like 2026-09-19");
   }
 }
@@ -73,10 +77,8 @@ export function gradeArrival(at: string, times: Times): { status: AttendanceStat
 
 // ---- The published week --------------------------------------------------------
 
-export async function publishedTimetable(): Promise<Timetable | null> {
-  const row = await prisma.timetable.findFirst({ where: { stage: TimetableStage.PUBLISHED } });
-  return row ? mapDbToTimetable(row) : null;
-}
+// Kept in memory until it changes; see publishedTimetable.ts.
+export { publishedTimetable };
 
 export type DayPeriod = {
   period: number;
@@ -89,7 +91,7 @@ export type DayPeriod = {
 };
 
 /** Each teacher's classes on one weekday, in period order. */
-function classesOn(tt: Timetable, day: Day): Map<string, DayPeriod[]> {
+export function classesOn(tt: Timetable, day: Day): Map<string, DayPeriod[]> {
   const { sections, subjects, rooms, grid } = tt.config;
   const byTeacher = new Map<string, DayPeriod[]>();
   for (const [key, cell] of Object.entries(tt.cells)) {
@@ -131,6 +133,29 @@ function findTeacher(tt: Timetable, key: string): Teacher | undefined {
   return tt.config.teachers.find((t) => t.id === key);
 }
 
+/**
+ * Who a timetable's teacher ids are on the master list. Marks and leave are
+ * kept per person, and after a merge two timetable ids can name one person, so
+ * every list goes through this rather than matching timetable ids.
+ * `leftBy(key, date)`: the person had left by that day (marking is refused from then on).
+ */
+export async function peopleOf(keys: string[]) {
+  const person = await linkKeys(keys);
+  const ids = [...new Set(person.values())];
+  const left = new Map(
+    (ids.length ? await prisma.teacher.findMany({ where: { id: { in: ids }, leftOn: { not: null } }, select: { id: true, leftOn: true } }) : [])
+      .map((t) => [t.id, t.leftOn!.toISOString().slice(0, 10)]),
+  );
+  const personOf = (key: string) => person.get(key) ?? key;
+  return {
+    personOf,
+    leftBy: (key: string, date: string) => {
+      const on = left.get(personOf(key));
+      return !!on && on <= date;
+    },
+  };
+}
+
 // ---- The day's list ------------------------------------------------------------
 
 export type TeacherStatus = "not_in" | "on_time" | "late" | "half_day" | "on_leave";
@@ -156,7 +181,7 @@ export type AttendanceTeacher = {
   status: TeacherStatus;
   arrivedAt: string | null;
   minutesLate: number;
-  method: "scan" | "typed_code" | "by_hand" | null;
+  method: "scan" | "typed_code" | "by_hand" | "face" | null;
   /** Approved leave that day, if any. */
   leave: "full" | "first_half" | "second_half" | null;
   classes: DayPeriod[];
@@ -180,12 +205,15 @@ export type AttendanceDayView = {
   counts: Record<TeacherStatus, number> & { total: number };
   teachers: AttendanceTeacher[];
   needsCover: NeedsCover[];
+  /** How teachers are marked at the desk: by card, by face, or either. */
+  deskMarking: DeskMarking;
 };
 
 const METHOD_OUT: Record<AttendanceMethod, AttendanceTeacher["method"]> = {
   SCAN: "scan",
   TYPED_CODE: "typed_code",
   BY_HAND: "by_hand",
+  FACE: "face",
 };
 
 const LEAVE_PART: Record<LeavePart, NonNullable<AttendanceTeacher["leave"]>> = {
@@ -207,25 +235,37 @@ export async function dayView(date?: string, now = new Date()): Promise<Attendan
     prisma.attendanceMark.findMany({ where: { date: d } }),
     prisma.leaveRequest.findMany({ where: { status: "APPROVED", fromDate: { lte: d }, toDate: { gte: d } } }),
   ]);
-  const markBy = new Map(marks.map((m) => [m.teacherKey, m]));
+  const { personOf, leftBy } = await peopleOf((tt?.config.teachers ?? []).map((t) => t.id));
+  // Marks and leave belong to the person, whichever timetable id they came in under.
+  const markBy = new Map(marks.map((m) => [m.teacherId, m]));
   const leaveBy = new Map<string, AttendanceTeacher["leave"]>();
   for (const l of leaves) {
     const part = LEAVE_PART[l.part];
-    const had = leaveBy.get(l.teacherKey);
+    const had = leaveBy.get(l.teacherId);
     // A morning and an afternoon on one day make the whole day.
-    leaveBy.set(l.teacherKey, had && had !== part ? "full" : part);
+    leaveBy.set(l.teacherId, had && had !== part ? "full" : part);
   }
   const lunchAfter = tt?.config.grid.lunchAfter ?? 0;
-  const classes = tt && weekday ? classesOn(tt, weekday) : new Map<string, DayPeriod[]>();
+  const classes = tt && weekday ? fromTimetable(tt, `classesOn:${weekday}`, (t) => classesOn(t, weekday)) : new Map<string, DayPeriod[]>();
   const nowClock = clockTime(now);
   const started = (start: string) => d < today || (d === today && !!start && start <= nowClock);
 
-  const teachers: AttendanceTeacher[] = (tt?.config.teachers ?? []).map((t) => {
-    const m = markBy.get(t.id);
-    const leave = leaveBy.get(t.id) ?? null;
+  // One row per person: a second timetable id of the same person adds its classes to the first.
+  const rows = new Map<string, AttendanceTeacher & { own: { c: DayPeriod; key: string }[] }>();
+  for (const t of tt?.config.teachers ?? []) {
+    const who = personOf(t.id);
+    const own = (classes.get(t.id) ?? []).map((c) => ({ c, key: t.id }));
+    const had = rows.get(who);
+    if (had) {
+      had.own.push(...own);
+      had.streams = [...new Set([...had.streams, ...streamsOf(tt!, t.id)])].sort();
+      continue;
+    }
+    const m = markBy.get(who);
+    const leave = leaveBy.get(who) ?? null;
     // Unmarked: on leave for the whole day or the morning; expected otherwise.
     const status: TeacherStatus = m ? STATUS_OUT[m.status] : leave === "full" || leave === "first_half" ? "on_leave" : "not_in";
-    return {
+    rows.set(who, {
       key: t.id,
       name: t.name,
       code: teacherCodeFor(t.id),
@@ -235,9 +275,19 @@ export async function dayView(date?: string, now = new Date()): Promise<Attendan
       minutesLate: m?.minutesLate ?? 0,
       method: m ? METHOD_OUT[m.method] : null,
       leave,
-      classes: classes.get(t.id) ?? [],
-    };
-  });
+      classes: [],
+      own,
+    });
+  }
+  for (const r of rows.values()) {
+    r.own.sort((a, b) => a.c.period - b.c.period);
+    r.classes = r.own.map((o) => o.c);
+  }
+  // Someone who has left cannot be marked, so they are not on the list; their classes still need cover.
+  const everyone = [...rows.entries()];
+  const teachers: AttendanceTeacher[] = everyone
+    .filter(([, r]) => !leftBy(r.key, d))
+    .map(([, { own: _own, ...r }]) => r);
   teachers.sort(
     (a, b) =>
       ORDER[a.status] - ORDER[b.status] ||
@@ -246,9 +296,9 @@ export async function dayView(date?: string, now = new Date()): Promise<Attendan
   );
 
   const needsCover: NeedsCover[] = [];
-  for (const t of teachers) {
-    const mark = markBy.get(t.key);
-    for (const c of t.classes) {
+  for (const [who, t] of everyone) {
+    const mark = markBy.get(who);
+    for (const { c, key } of t.own) {
       // Leave is planned, so its periods need cover even if the teacher comes in.
       const onLeave =
         mark?.status === "ON_LEAVE" ||
@@ -256,7 +306,7 @@ export async function dayView(date?: string, now = new Date()): Promise<Attendan
         (t.leave === "first_half" && c.period <= lunchAfter) ||
         (t.leave === "second_half" && c.period > lunchAfter);
       const reason = onLeave ? "on_leave" : !mark ? "not_in" : null;
-      if (reason) needsCover.push({ ...c, teacherKey: t.key, teacherName: t.name, reason, started: started(c.start) });
+      if (reason) needsCover.push({ ...c, teacherKey: key, teacherName: t.name, reason, started: started(c.start) });
     }
   }
   needsCover.sort((a, b) => a.period - b.period || a.teacherName.localeCompare(b.teacherName));
@@ -274,13 +324,21 @@ export async function dayView(date?: string, now = new Date()): Promise<Attendan
     counts,
     teachers,
     needsCover,
+    deskMarking: (await getSettings()).deskMarking as DeskMarking,
   };
+}
+
+/** Choose how teachers are marked at the desk. Marking by hand from the list always works. */
+export async function changeDeskMarking(deskMarking: DeskMarking, actorUserId: string | undefined): Promise<DeskMarking> {
+  return (await patchSettings({ deskMarking }, actorUserId)).deskMarking as DeskMarking;
 }
 
 // ---- Scanning ------------------------------------------------------------------
 
+export type RefusedCode = "cards_off" | "faces_off" | "face_unknown" | "card_unknown" | "card_replaced" | "not_a_teacher" | "not_on_timetable" | "none_published" | "account_off" | "teacher_left";
+
 export class AttendanceRefusedError extends ServiceError {
-  constructor(code: "card_unknown" | "card_replaced" | "not_a_teacher" | "not_on_timetable" | "none_published", message: string) {
+  constructor(code: RefusedCode, message: string) {
     super(message, 422, code);
   }
 }
@@ -307,6 +365,9 @@ const scanResult = (outcome: ScanResult["outcome"], m: AttendanceMark): ScanResu
  * when it was marked.
  */
 export async function scan(code: string, actorUserId: string | undefined, now = new Date()): Promise<ScanResult> {
+  if ((await getSettings()).deskMarking === "face") {
+    throw new AttendanceRefusedError("cards_off", "Teachers are marked by face here, not by card. Look into the box, or mark by hand from the list.");
+  }
   const cred = await findCard(code);
   if (!cred?.user) {
     throw new AttendanceRefusedError("card_unknown", "This card is not from this system. Mark the teacher by hand from the list.");
@@ -317,40 +378,104 @@ export async function scan(code: string, actorUserId: string | undefined, now = 
       `This is an old card for ${cred.user.name} — it was replaced or cancelled. Mark them by hand from the list.`,
     );
   }
-  const employeeCode = cred.user.teacher?.employeeCode;
-  if (!employeeCode) {
+  const teacherId = cred.user.teacherAccount?.teacherId;
+  if (!teacherId) {
     throw new AttendanceRefusedError("not_a_teacher", `${cred.user.name}'s card is not linked to a teacher.`);
   }
+  const teacher = await teacherOnTimetable(teacherId, cred.user.name);
+  return markArrival(
+    { id: teacherId, key: teacher.id, name: teacher.name, person: cred.user.name, accountActive: cred.user.isActive },
+    now,
+    code.trim().startsWith(`${QR_PREFIX}:`) ? "SCAN" : "TYPED_CODE",
+    { actorUserId },
+  );
+}
+
+/**
+ * The published timetable's entry for a teacher of the master list, through the
+ * timetable ids recorded for them (TeacherKey). Refuses a teacher who has left.
+ */
+export async function teacherOnTimetable(teacherId: string, person: string): Promise<Teacher> {
   const tt = await publishedTimetable();
   if (!tt) throw new AttendanceRefusedError("none_published", "No timetable is published, so there is no list of teachers to mark.");
-  const teacher = tt.config.teachers.find((t) => t.id === employeeCode || teacherCodeFor(t.id) === employeeCode);
-  if (!teacher) {
-    throw new AttendanceRefusedError("not_on_timetable", `${cred.user.name} is not a teacher on the published timetable.`);
+  const row = await prisma.teacher.findUnique({ where: { id: teacherId }, select: { status: true } });
+  if (row?.status === "LEFT") {
+    throw new AttendanceRefusedError("teacher_left", `${person} is marked as having left, so they cannot be marked in.`);
   }
+  const links = await linkKeys(tt.config.teachers.map((t) => t.id));
+  const teacher = tt.config.teachers.find((t) => links.get(t.id) === teacherId);
+  if (!teacher) {
+    throw new AttendanceRefusedError("not_on_timetable", `${person} is not a teacher on the published timetable.`);
+  }
+  return teacher;
+}
 
-  const date = localDate(now);
-  const existing = await prisma.attendanceMark.findUnique({ where: { date_teacherKey: { date, teacherKey: teacher.id } } });
+/** Who is arriving: the timetable teacher, the person's name, and whether their account is on. */
+export type ArrivalTeacher = {
+  /** The master list's Teacher id. */
+  id: string;
+  /** The published timetable's id for them. */
+  key: string;
+  name: string;
+  person: string;
+  /** False when the teacher's sign-in account is switched off; true when on or when they have none. */
+  accountActive: boolean;
+};
+
+export type ArrivalExtra = {
+  actorUserId?: string;
+  /** FACE marks: how sure the kiosk was, which kiosk, and whether the time came from its own clock. */
+  faceScore?: number;
+  deviceId?: string;
+  timeFromKiosk?: boolean;
+};
+
+/**
+ * Mark a teacher in at `at`, graded against that day's times. Shared by the
+ * card and the face paths: one mark per teacher per day, a second arrival
+ * changes nothing and says when the first was. Refuses a teacher whose account
+ * is switched off.
+ */
+export async function markArrival(
+  teacher: ArrivalTeacher,
+  at: Date,
+  method: Exclude<AttendanceMethod, "BY_HAND">,
+  extra: ArrivalExtra = {},
+): Promise<ScanResult> {
+  if (!teacher.accountActive) {
+    throw new AttendanceRefusedError(
+      "account_off",
+      `${teacher.person}'s account is switched off, so they cannot be marked in this way. Mark them by hand from the list if they are still teaching.`,
+    );
+  }
+  const date = localDate(at);
+  const where = { date_teacherId: { date, teacherId: teacher.id } };
+  const existing = await prisma.attendanceMark.findUnique({ where });
   if (existing) return scanResult("already", existing);
 
-  const graded = gradeArrival(clockTime(now), await timesFor(date));
+  const graded = gradeArrival(clockTime(at), await timesFor(date));
   try {
     const mark = await prisma.attendanceMark.create({
       data: {
         date,
-        teacherKey: teacher.id,
+        teacherKey: teacher.key,
+        teacherId: teacher.id,
         teacherName: teacher.name,
         status: graded.status,
         minutesLate: graded.minutesLate,
-        arrivedAt: now,
-        method: code.trim().startsWith(`${QR_PREFIX}:`) ? "SCAN" : "TYPED_CODE",
-        markedByUserId: actorUserId ?? null,
+        arrivedAt: at,
+        method,
+        markedByUserId: extra.actorUserId ?? null,
+        faceScore: extra.faceScore ?? null,
+        deviceId: extra.deviceId ?? null,
+        timeFromKiosk: extra.timeFromKiosk ?? false,
       },
     });
     return scanResult("marked", mark);
   } catch (err) {
-    // Two scans of one card in the same instant: the second finds the first.
+    // Two arrivals of one teacher in the same instant: the second finds the first.
     if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === "P2002") {
-      const first = await prisma.attendanceMark.findUniqueOrThrow({ where: { date_teacherKey: { date, teacherKey: teacher.id } } });
+      const first = await prisma.attendanceMark.findUniqueOrThrow({ where });
       return scanResult("already", first);
     }
     throw err;
@@ -372,7 +497,8 @@ export type HandMark = {
 
 /** Mark, correct or clear one teacher's day. Every change is in the audit log. */
 export async function markByHand(input: HandMark, actorUserId: string | undefined, now = new Date()) {
-  const date = input.date ?? localDate(now);
+  const today = localDate(now);
+  const date = input.date ?? today;
   checkDate(date);
   if (input.at !== undefined && !TIME_RE.test(input.at)) throw new ValidationError("at must be a time like 09:05");
 
@@ -380,12 +506,21 @@ export async function markByHand(input: HandMark, actorUserId: string | undefine
   if (!tt) throw new AttendanceRefusedError("none_published", "No timetable is published, so there is no list of teachers to mark.");
   const teacher = findTeacher(tt, input.teacherKey);
   if (!teacher) throw new NotFoundError("Teacher", input.teacherKey);
+  const teacherId = await teacherIdFor(teacher.id, teacher.name);
+  const left = await prisma.teacher.findUnique({ where: { id: teacherId }, select: { leftOn: true } });
+  if (left?.leftOn && date >= left.leftOn.toISOString().slice(0, 10)) {
+    throw new AttendanceRefusedError("teacher_left", `${teacher.name} left on ${left.leftOn.toISOString().slice(0, 10)}, so they cannot be marked for this day.`);
+  }
+  // Days ahead are planned through Leave; a mark is only ever for a day that has begun.
+  if (date > today) throw new ValidationError("That day has not come yet. Leave for days ahead is asked for and approved under Leave.");
 
-  const where = { date_teacherKey: { date, teacherKey: teacher.id } };
+  // One mark per person a day, whichever of their timetable ids it came in under.
+  const where = { date_teacherId: { date, teacherId } };
   const before = await prisma.attendanceMark.findUnique({ where });
 
   if (input.status === "not_in") {
-    if (before) await prisma.attendanceMark.delete({ where });
+    // deleteMany: two people clearing at once both succeed.
+    if (before) await prisma.attendanceMark.deleteMany({ where: { date, teacherId } });
     await recordAudit({
       action: "attendance.clear",
       actorUserId,
@@ -402,14 +537,16 @@ export async function markByHand(input: HandMark, actorUserId: string | undefine
   if (input.status === "on_leave") {
     status = "ON_LEAVE";
   } else {
-    const at = input.at ?? (date === localDate(now) ? clockTime(now) : null);
+    const at = input.at ?? (date === today ? clockTime(now) : null);
     if (!at) throw new ValidationError("Give the time they arrived");
+    if (date === today && at > clockTime(now)) throw new ValidationError(`${at} is later than now (${clockTime(now)}). Give the time they actually arrived.`);
     const [y, mo, d] = date.split("-").map(Number);
     const [h, mi] = at.split(":").map(Number);
     arrivedAt = new Date(y, mo - 1, d, h, mi);
     const graded = gradeArrival(at, await timesFor(date));
     status = input.status ? STATUS_IN[input.status] : graded.status;
-    minutesLate = graded.minutesLate;
+    // The office calling someone on time (a broken-down bus) means no late minutes either.
+    minutesLate = status === "ON_TIME" ? 0 : graded.minutesLate;
   }
 
   const data = {
@@ -421,7 +558,7 @@ export async function markByHand(input: HandMark, actorUserId: string | undefine
     markedByUserId: actorUserId ?? null,
     note: input.note ?? "",
   };
-  await prisma.attendanceMark.upsert({ where, create: { date, teacherKey: teacher.id, ...data }, update: data });
+  await prisma.attendanceMark.upsert({ where, create: { date, teacherKey: teacher.id, teacherId, ...data }, update: data });
   await recordAudit({
     action: "attendance.mark",
     actorUserId,
@@ -477,7 +614,7 @@ export async function changeTimes(change: TimesChange, actorUserId: string | und
   // Grade the affected day again. A standing change only reaches today when
   // today has no times of its own.
   const inForce = await timesFor(affected);
-  if (change.date || !inForce.changedForDay) await regrade(affected, inForce);
+  if (change.date || !inForce.changedForDay) await regrade(affected, inForce, current);
 
   await recordAudit({
     action: "attendance.settings",
@@ -487,10 +624,13 @@ export async function changeTimes(change: TimesChange, actorUserId: string | und
   return dayView(affected, now);
 }
 
-async function regrade(date: string, times: Times) {
+async function regrade(date: string, times: Times, was: Times) {
   const marks = await prisma.attendanceMark.findMany({ where: { date, status: { not: "ON_LEAVE" }, arrivedAt: { not: null } } });
   for (const m of marks) {
-    const graded = gradeArrival(clockTime(m.arrivedAt!), times);
+    const at = clockTime(m.arrivedAt!);
+    // A hand mark the old times would not have given is the office's own call: leave it.
+    if (m.method === "BY_HAND" && gradeArrival(at, was).status !== m.status) continue;
+    const graded = gradeArrival(at, times);
     if (graded.status !== m.status || graded.minutesLate !== m.minutesLate) {
       await prisma.attendanceMark.update({ where: { id: m.id }, data: graded });
     }

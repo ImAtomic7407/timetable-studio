@@ -5,7 +5,8 @@ import { body, h } from "../util.js";
 import { requireAuth, requirePermission } from "../middleware/auth.js";
 import { traced } from "../../log/trace.js";
 
-const svc = traced("messages", messageService);
+// What people write to each other never reaches the log.
+const svc = traced("messages", messageService, { secretArgs: { sendMine: [1], declineCover: [2], sendToTeacher: [1], answerDecline: [2] } });
 
 const textBody = z.object({ body: z.string().max(1000) });
 const answerBody = z.object({ answer: z.enum(["let_off", "keep"]), note: z.string().max(300).optional() });

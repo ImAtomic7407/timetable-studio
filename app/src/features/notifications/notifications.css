@@ -1,0 +1,18 @@
+/* Management › Notifications and every app's Settings switches. Colours only from tokens.css. */
+.nf-cats{display:grid;gap:clamp(16px,3vw,28px);max-width:min(100%,880px)}
+.nf-cat h2{margin:0 0 8px;font-size:1rem;color:var(--ink)}
+.nf-table td:first-child{color:var(--ink)}
+.nf-for{color:var(--ink-2)}
+.nf-switch{display:inline-flex;align-items:center;gap:10px;cursor:pointer}
+.nf-switch span{color:var(--ink-2);font-size:.9em;min-width:5.5em}
+.nf-err{color:var(--danger);margin:0 0 12px}
+.nf-wait{color:var(--ink-2)}
+
+.nf-mine{list-style:none;margin:0;padding:0;display:grid}
+.nf-mine-row{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:12px 0;border-bottom:1px solid var(--line)}
+.nf-mine-row:last-child{border-bottom:0}
+.nf-mine-text{display:grid;gap:2px;min-width:0}
+.nf-mine-label{color:var(--ink);font-weight:500}
+.nf-note{color:var(--ink-2);font-size:.85em}
+/* The teacher app's panels have no padding of their own; its rows set it. */
+.tpanel > .nf-settings{padding:4px 16px}

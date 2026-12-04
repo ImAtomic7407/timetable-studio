@@ -33,10 +33,7 @@ export function PreferencesPage() {
   return (
     <div className="page scroll">
       <PageName route="preferences" />
-      <p className="lede">
-        Mark the slots a teacher cannot take. The rule <em>Teacher availability respected</em> turns anything
-        scheduled into those slots into a conflict in the editor.
-      </p>
+      <p className="lede">Mark the periods a teacher cannot take.</p>
 
       <label className="field" style={{ maxWidth: 340 }}>
         <span>Teacher</span>
@@ -46,7 +43,7 @@ export function PreferencesPage() {
       </label>
 
       <div className="section-head"><h2>Unavailable slots</h2></div>
-      <div className="panel panel-pad" style={{ overflowX: "auto" }}>
+      <div className="panel panel-pad x-scroll">
         <table className="data" style={{ width: "auto" }}>
           <thead>
             <tr><th /> {grid.days.map((d) => <th key={d} style={{ textAlign: "center" }}>{d.slice(0, 3)}</th>)}</tr>

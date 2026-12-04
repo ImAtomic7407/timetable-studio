@@ -66,11 +66,7 @@ export function EligibilityPage() {
   return (
     <div className="page scroll">
       <PageName route="eligibility" />
-      <p className="lede">
-        The editor offers these teachers first when you assign the subject, and warns when you pick
-        someone who is not on the list. It does not stop you. A <b>primary</b> subject is one the
-        teacher owns; a <b>secondary</b> one they can cover.
-      </p>
+      <p className="lede"><b>Primary</b>: their own subject. <b>Secondary</b>: one they can cover.</p>
 
       <div className="section-head">
         <h2>{mode === "subject" ? `${subjectRows.length} subjects` : `${teacherCards.length} teachers`}</h2>

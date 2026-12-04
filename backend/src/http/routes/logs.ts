@@ -1,4 +1,5 @@
 import { Router } from "express";
+import { cacheStats } from "../../cache/index.js";
 import { BOOT_ID, readDay, recent, subscribe, type LogEntry } from "../../log/logger.js";
 
 /**
@@ -42,6 +43,12 @@ logsRouter.get("/", (req, res) => {
     return;
   }
   res.json({ boot: BOOT_ID, entries: recent(clamp(req.query.after, 0, Number.MAX_SAFE_INTEGER, 0), limit) });
+});
+
+/** The read cache's counts (developer only, like the rest of the log): never keys or values. */
+logsRouter.get("/cache", (_req, res) => {
+  res.setHeader("Cache-Control", "no-store");
+  res.json(cacheStats());
 });
 
 logsRouter.get("/stream", (req, res) => {

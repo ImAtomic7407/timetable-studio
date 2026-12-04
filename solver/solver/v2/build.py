@@ -101,7 +101,10 @@ def build_base_model(data: SolverInputV2) -> ModelBuildContext:
                 else:
                     # Can be any available lab room
                     lab_vars = []
+                    allowed = None if c.labRoomIds is None else set(c.labRoomIds)
                     for r in ctx.lab_rooms:
+                        if allowed is not None and r.id not in allowed:
+                            continue
                         y_var = model.NewBoolVar(f"y_{c.id}_{slot_id}_{r.id}")
                         ctx.y[(c.id, slot_id, r.id)] = y_var
                         lab_vars.append(y_var)

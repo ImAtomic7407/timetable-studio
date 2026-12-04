@@ -34,13 +34,15 @@ your LAN). Data persists in a named volume across restarts. Stop it with
 ```bash
 npm install
 cp .env.example .env       # only if .env doesn't already exist
-npx prisma migrate dev --name init
+npx prisma migrate deploy
+npx prisma db seed
 ```
 
-The last command does three things: creates the migration SQL under
-`prisma/migrations/`, applies it to the running Postgres, and auto-runs
-`prisma db seed` at the end — populating the ConstraintRule catalog and
-the PeriodSlot grid (Mon–Fri × 5 periods, Sat × 4 periods).
+The first applies every migration under `prisma/migrations/`; the second
+fills the ConstraintRule catalog and the PeriodSlot grid (Mon–Fri × 5
+periods, Sat × 4 periods). Since Prisma 7 the settings (database address,
+migrations, seed) are in `prisma.config.ts`, and migrate no longer seeds by
+itself. For everyday work `npm run dev:local` does all of this.
 
 Verify it worked:
 
@@ -104,6 +106,36 @@ The React app connects to it one domain at a time — nothing is wired by defaul
 `npm run dev:embedded` allows the app's dev origin (`http://localhost:5180`)
 automatically; in the app, `npm run dev:backend` points sign-in and accounts here
 (see `app/.env.example` for the full list of domains you can move over).
+
+## Running it live
+
+One Node process serves both the app and the API on one address, so there is no
+CORS and the sign-in token only ever goes back to the server that issued it.
+
+```bash
+cd app && npm run models && npm run build      # app/dist
+cd ../backend && npx prisma migrate deploy
+APP_DIR=../app/dist TLS_CERT=/path/fullchain.pem TLS_KEY=/path/privkey.pem \
+  PORT=443 HTTP_REDIRECT_PORT=80 npx tsx src/index.ts
+```
+
+- Headers (helmet, `src/http/web.ts`): strict Content-Security-Policy (only this
+  server's scripts plus the hash of the theme line in `index.html`, worked out at
+  start), COOP/COEP for the face reader, HSTS, no-referrer. Built files under
+  `assets/` are cached a year; every other address gets `index.html`, except
+  `/api/*` and `/health`, which never answer with the page.
+- https (`src/http/listen.ts`): `TLS_CERT` + `TLS_KEY` (both or neither),
+  TLS 1.2 or newer; `HTTP_REDIRECT_PORT` sends plain http to https.
+- Behind a proxy that does https instead: leave the TLS settings out, set
+  `TRUST_PROXY` to the number of proxies, keep `APP_DIR`.
+- `/drive.html` (the Google Drive tab) gets its own headers instead: its own CSP
+  (Google's sign-in and Picker hosts), COOP `same-origin-allow-popups`, no COEP,
+  `strict-origin`. The server refuses to start if that page has an inline script.
+  Turn the Drive button on with `GOOGLE_DRIVE_CLIENT_ID`, `GOOGLE_DRIVE_API_KEY`
+  and `GOOGLE_DRIVE_APP_ID` (never the client secret); see
+  `docs/LAUNCH-CHECKLIST.md` › Google Drive.
+- Do not seed the live database with `prisma db seed` (demo accounts); see
+  `docs/LAUNCH-CHECKLIST.md`.
 
 ## Sign-in cards (QR)
 

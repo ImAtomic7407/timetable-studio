@@ -7,6 +7,9 @@ import { uid, now } from "../data/adapter/mockAdapter";
 import { evaluate, byCell } from "../domain/rules";
 import { can, defaultPasswordFor, hashPassword, TIMETABLE_SCOPE } from "../domain/auth";
 import { ROLE_HOME, ROLE_ROUTES } from "../shell/nav";
+import { routesFor } from "../domain/tabAccess";
+import { stepBack, usePlaces } from "../ui/places";
+import { samePlace, toRoute, type OfficePlace, type Thing } from "../ui/things";
 import {
   DAYS, PERIODS, CONFIG_KEYS, cellKey, emptyCell, gridEditable, configEditable,
   applyFixedBlocks, isFixedSlot, parseCellKey,
@@ -16,20 +19,20 @@ import {
 } from "../domain/types";
 import { isBackendDomain, getTeacherPort, getAuthPort, getUserPort, getRoomPort, getStreamPort, getSubjectPort, getSectionPort, getSubstitutionPort } from "../data/domains/registry";
 import { useServerTimetables } from "./serverTimetables";
-import { getToken } from "../data/api/apiClient";
+import { mayChangeTimetable } from "../features/timetables/editRights";
+import { apiRequest, getToken, setToken } from "../data/api/apiClient";
 import { useLive } from "../data/api/live";
+import { viewAsStudent as openStudentView, type Student } from "../data/api/students";
+import { viewApi } from "../features/studentApp/studentApi";
 import { describeOutcome, filledTheWeek, succeeded } from "../domain/generation";
+import type { ThemePref } from "@core/types";
+import { LAST_LOOK, lastLook, lookFor, prefOf, takeOldChoice } from "./theme";
+import { mayLoadOfficeLists } from "./officeLists";
+import { birthCheckWanted, rememberOnPhone, unlockFromVault } from "../native/phoneVault";
+import { wipePerson } from "../native/vault";
 
 export type ViewMode = "wall" | "section" | "teacher";
-/** What a person picked for this device: a fixed look, or follow the device. */
-export type ThemePref = "light" | "dark" | "auto";
-function readPref(key: string | null): ThemePref | null {
-  if (!key) return null;
-  try {
-    const v = localStorage.getItem(key);
-    return v === "light" || v === "dark" || v === "auto" ? v : null;
-  } catch { return null; }
-}
+export type { ThemePref } from "@core/types";
 /** Below this width the sidebar floats over the page instead of taking a column. */
 export const PHONE = "(max-width: 760px)";
 export type SidebarMode = "expanded" | "rail" | "hidden";
@@ -38,8 +41,9 @@ export type Route =
   | "overview" | "myweek" | "classes"
   | "editor" | "timetables" | "teachers" | "preferences" | "eligibility"
   | "streams" | "sections" | "subjects" | "batch" | "rooms"
-  | "rules" | "conflicts" | "variations" | "attendance" | "leave" | "myleave" | "substitutions" | "messages" | "reports"
-  | "users" | "audit" | "logs" | "settings";
+  | "rules" | "conflicts" | "variations" | "attendance" | "records" | "leave" | "myleave" | "substitutions" | "messages" | "reports"
+  | "students" | "studentcodes" | "material" | "notices" | "library"
+  | "users" | "audit" | "wording" | "notifyctl" | "logs" | "settings";
 
 type Toast = { id: string; text: string; tone: "ok" | "bad" | "info" };
 
@@ -120,6 +124,10 @@ async function syncDomainList<T extends Identified>(
   return current.map((x) => (x.id === saved.id ? saved : x));
 }
 
+/** What the student's screen shows: who, and where they are placed. */
+/** Staff looking at a student's page. `token` is the student's short sign-in for it: kept in memory only, ended on close. */
+export type StudentViewing = { name: string; rollNo: string; className: string; status: Student["status"]; token: string };
+
 function useStoreValue() {
   /**
    * What the adapter actually stores. Setup lives inside each timetable, so the
@@ -132,14 +140,31 @@ function useStoreValue() {
 
   const [currentUser, setCurrentUser] = useState<User | null>(null);
   const [impersonating, setImpersonating] = useState<User | null>(null);
+  /** A student's own screen, opened from Users & roles. The staff session stays; closing it comes back to the page. */
+  const [studentView, setStudentView] = useState<StudentViewing | null>(null);
+  const viewing = useRef(studentView);
+  viewing.current = studentView;
+  /** Ends the student's short sign-in for "View as" (it runs out on its own in 30 min anyway). */
+  const endStudentView = useCallback(() => {
+    const v = viewing.current;
+    if (v) void viewApi(v.token).end().catch(() => { /* already over */ });
+    setStudentView(null);
+  }, []);
   /**
    * What the backend says this session holds. When `auth` is a backend domain
    * this — not the app's local matrix — decides what the person may do, so a
    * role means the same thing on both sides of the wire.
    */
   const [grantedPermissions, setGrantedPermissions] = useState<Permission[] | null>(null);
+  /** The server's own permission names for this sign-in: they decide which tabs open. */
+  const [serverKeys, setServerKeys] = useState<string[] | null>(null);
 
-  const [wantedRoute, setWantedRoute] = useState<Route>("editor");
+  /** Where the person is: page, narrowing and open card, kept in the browser's history so back returns to each in turn. */
+  const places = usePlaces<OfficePlace>("office", { route: "editor" }, samePlace);
+  const wantedRoute = places.place.route;
+  const { go: goPlace, restart: restartPlaces } = places;
+  /** A sign-in, sign-out or "view as": start a fresh trail, nothing of the last person's behind it. */
+  const setWantedRoute = useCallback((r: Route) => restartPlaces({ route: r }), [restartPlaces]);
   const [sidebarMode, setSidebarMode] = useState<SidebarMode>(() => (matchMedia(PHONE).matches ? "hidden" : "expanded"));
   /** Hiding the sidebar remembers how wide it was, so bringing it back is not a surprise. */
   const lastOpenSidebar = useRef<Exclude<SidebarMode, "hidden">>("expanded");
@@ -187,7 +212,18 @@ function useStoreValue() {
   // Another account changed teachers, rooms, subjects, sections, streams or
   // accounts: reload them so every screen shows the same thing.
   useLive(["setup", "users"], () => {
-    if (grantedPermissions) void loadBackendLists(grantedPermissions);
+    if (grantedPermissions && mayLoadOfficeLists(currentUser)) void loadBackendLists(grantedPermissions);
+  });
+  // A role's tabs or someone's role may have changed: read this sign-in's own
+  // powers again, so the sidebar follows without signing out.
+  useLive(["users"], () => {
+    if (!serverKeys) return;
+    getAuthPort().restore().then((res) => {
+      if (!res || !res.ok) return;
+      setCurrentUser(res.user);
+      setGrantedPermissions(res.permissions);
+      setServerKeys(res.serverKeys ?? null);
+    }).catch(() => { /* next change will try again */ });
   });
 
   useEffect(() => {
@@ -215,7 +251,7 @@ function useStoreValue() {
    * there and are laid over the local snapshot; everything else stays local.
    */
   const serverTimetables = isBackendDomain("timetables");
-  const remote = useServerTimetables(serverTimetables, currentUser?.username ?? null, toast);
+  const remote = useServerTimetables(serverTimetables && mayLoadOfficeLists(currentUser), currentUser?.username ?? null, toast, currentUser?.role === "registrar");
   const rawSnap = useMemo<Snapshot | null>(
     () => (storedSnap && serverTimetables
       ? { ...storedSnap, timetables: remote.timetables, activeTimetableId: remote.activeId }
@@ -229,13 +265,30 @@ function useStoreValue() {
    * stepping into someone else's view — lands on that role's home instead of
    * rendering a page they were never meant to see.
    */
-  const allowedRoutes = ROLE_ROUTES[role];
-  const route: Route = allowedRoutes.includes(wantedRoute) ? wantedRoute : ROLE_HOME[role];
-  const setRoute = useCallback((r: Route) => setWantedRoute(r), []);
-  const goHome = useCallback(() => setWantedRoute(ROLE_HOME[role]), [role]);
+  // A server sign-in opens the tabs its role's permissions open (the role builder
+  // on Users & roles sets them); otherwise, and while viewing as someone, the fixed table.
+  const keys = impersonating ? null : serverKeys;
+  const teacherAccount = !!effectiveUser?.teacherId;
+  const allowedRoutes = useMemo(
+    () => (keys ? routesFor(keys, { teacher: teacherAccount }) : ROLE_ROUTES[role]),
+    [keys, teacherAccount, role],
+  );
+  const home: Route = allowedRoutes.includes(ROLE_HOME[role]) ? ROLE_HOME[role] : allowedRoutes[0];
+  const route: Route = allowedRoutes.includes(wantedRoute) ? wantedRoute : home;
+  const setRoute = useCallback((r: Route, focus?: Record<string, string>) => goPlace(toRoute(r, focus)), [goPlace]);
+  const goHome = useCallback(() => goPlace({ route: home }), [goPlace, home]);
+  /** The card open over the page (a student, a teacher), and what the page is narrowed to. */
+  const thing: Thing | null = places.place.route === route ? places.place.thing ?? null : null;
+  const focus = places.place.route === route ? places.place.focus ?? null : null;
+  const openThing = useCallback((t: Thing) => goPlace((p) => ({ ...p, thing: t })), [goPlace]);
+  const hasThing = !!places.place.thing;
+  const closeThing = useCallback(() => {
+    if (!hasThing) return;
+    if (!stepBack()) goPlace(({ thing: _t, ...rest }) => rest, { replace: true });
+  }, [goPlace, hasThing]);
 
-  /** A teacher is only ever shown what is live. */
-  const scope = TIMETABLE_SCOPE[role];
+  /** A teacher is only ever shown what is live; so is any role that may not read drafts. */
+  const scope = keys ? (keys.includes("timetable.read") ? "all" : "published") : TIMETABLE_SCOPE[role];
   const visibleTimetables = useMemo(() => {
     const all = rawSnap?.timetables ?? [];
     return scope === "published" ? all.filter((t) => t.status === "published") : all;
@@ -259,9 +312,13 @@ function useStoreValue() {
     },
     [rawSnap, scope, visibleTimetables],
   );
-  /** The grid takes edits in draft and finalized; the setup only in draft. */
-  const editable = gridEditable(activeTimetable);
-  const setupEditable = configEditable(activeTimetable);
+  /**
+   * The grid takes edits in draft and finalized; the setup only in draft. On the
+   * server a draft can also be closed to this person (only those listed may change it).
+   */
+  const mayChange = mayChangeTimetable(activeTimetable);
+  const editable = gridEditable(activeTimetable) && mayChange;
+  const setupEditable = configEditable(activeTimetable) && mayChange;
 
   /** Pages read this: the stored snapshot with the open timetable's setup on top. */
   const snap = useMemo<Snapshot | null>(
@@ -308,19 +365,12 @@ function useStoreValue() {
   const violationsByCell = useMemo(() => byCell(violations), [violations]);
 
   /**
-   * Light or dark is remembered on the account, not the browser, so signing in
-   * anywhere gives the same person the same room. Light is the default: it reads
-   * as an ordinary piece of office software, which is what most people want.
+   * Light, dark or follow the device ("auto") is kept on the account, so the
+   * same person gets the same look on every computer and phone (rules in
+   * `theme.ts`). It is the choice of the person at the screen, not of someone
+   * they are viewing as. Signed out, the browser keeps the last look it showed.
    */
-  const accountTheme: Theme = effectiveUser?.theme ?? "light";
-  /**
-   * On top of that, each device may simply follow the phone or computer
-   * ("auto"). That choice lives in the browser, per person, because a phone
-   * and a staff-room screen can reasonably differ.
-   */
-  const prefKey = effectiveUser ? `tts.theme.${effectiveUser.id}` : null;
-  const [themePref, setThemePrefState] = useState<ThemePref | null>(null);
-  useEffect(() => { setThemePrefState(readPref(prefKey)); }, [prefKey]);
+  const pref: ThemePref = prefOf(currentUser?.theme, lastLook());
   const [deviceDark, setDeviceDark] = useState(() => matchMedia("(prefers-color-scheme: dark)").matches);
   useEffect(() => {
     const mq = matchMedia("(prefers-color-scheme: dark)");
@@ -328,12 +378,11 @@ function useStoreValue() {
     mq.addEventListener("change", on);
     return () => mq.removeEventListener("change", on);
   }, []);
-  const pref: ThemePref = themePref ?? accountTheme;
-  const theme: Theme = pref === "auto" ? (deviceDark ? "dark" : "light") : pref;
+  const theme: Theme = lookFor(pref, deviceDark);
   useEffect(() => {
     document.documentElement.dataset.theme = theme;
     document.documentElement.style.colorScheme = theme;
-    try { localStorage.setItem("tts.theme.last", theme); } catch { /* private window */ }
+    try { localStorage.setItem(LAST_LOOK, theme); } catch { /* private window */ }
   }, [theme]);
 
   const permitted = useCallback((p: Permission) => {
@@ -347,13 +396,16 @@ function useStoreValue() {
 
   // ------------------------------------------------------------------- auth
   const handleSignInResult = useCallback(
-    async (res: import("../data/domains/auth/authPort").SignInResult, mode: "password" | "qr") => {
-      if (!res.ok) return { ok: false, error: res.error };
+    async (res: import("../data/domains/auth/authPort").SignInResult, mode: "password" | "qr" | "face", vault?: { secret: string; usesCard: boolean; birthDate: string | null }) => {
+      if (!res.ok) return { ok: false as const, error: res.error, birth: res.birth, unreachable: res.unreachable };
       const user = res.user;
       setCurrentUser(user);
       setGrantedPermissions(isBackendDomain("auth") ? res.permissions : null);
+      setServerKeys(isBackendDomain("auth") ? res.serverKeys ?? null : null);
       setWantedRoute(ROLE_HOME[user.role]);
-      void loadBackendLists(res.permissions);
+      // A student has their own page and reads only /api/student; the office lists would all be refused.
+      // So would they before the person chooses their own password: passwordChosen loads them then.
+      if (mayLoadOfficeLists(user)) void loadBackendLists(res.permissions);
 
       if (snap) {
         const updated = { ...user, lastLoginAt: now() };
@@ -365,24 +417,32 @@ function useStoreValue() {
               at: now(),
               actor: user.username,
               onBehalfOf: null,
-              action: mode === "qr" ? "auth.qr_signin" : "auth.signin",
+              action: mode === "qr" ? "auth.qr_signin" : mode === "face" ? "auth.face_signin" : "auth.signin",
               detail: `Signed in as ${user.role}`,
             },
             ...snap.audit,
           ],
         });
       }
-      return { ok: true, mustChange: res.mustChange, user };
+      // The phone app keeps a vault for a student or teacher, so their day still opens when the college can't be reached.
+      if (vault) void rememberOnPhone({ who: user, ...vault, markKey: res.markKey, user: { user, permissions: res.permissions, serverKeys: res.serverKeys } }).catch(() => {});
+      return { ok: true as const, mustChange: res.mustChange, user };
     },
     [snap, commit, loadBackendLists]
   );
 
 
+  // A sign-in held for the date of birth: what the vault will be made from once it is given (memory only).
+  const heldSignIn = useRef<{ secret: string; usesCard: boolean; mode: "password" | "qr" } | null>(null);
+
   const signIn = useCallback(
     async (username: string, password: string) => {
       const port = getAuthPort();
-      const res = await port.signInWithPassword(username, password);
-      return handleSignInResult(res, "password");
+      // On the phone, a vault is about to be built unless this person already has one: ask for the date then.
+      const birthCheck = await birthCheckWanted({ method: "password", username });
+      const res = await port.signInWithPassword(username, password, { birthCheck });
+      if (!res.ok && res.birth) heldSignIn.current = { secret: password, usesCard: false, mode: "password" };
+      return handleSignInResult(res, "password", { secret: password, usesCard: false, birthDate: null });
     },
     [handleSignInResult]
   );
@@ -390,8 +450,51 @@ function useStoreValue() {
   const signInWithQr = useCallback(
     async (code: string) => {
       const port = getAuthPort();
-      const res = await port.signInWithQr(code);
-      return handleSignInResult(res, "qr");
+      const birthCheck = await birthCheckWanted({ method: "card", code });
+      const res = await port.signInWithQr(code, { birthCheck });
+      if (!res.ok && res.birth) heldSignIn.current = { secret: code, usesCard: true, mode: "qr" };
+      return handleSignInResult(res, "qr", { secret: code, usesCard: true, birthDate: null });
+    },
+    [handleSignInResult]
+  );
+
+  /** The date of birth for a held sign-in (password or card); on success the person is in and the vault is made. */
+  const confirmBirth = useCallback(
+    async (challenge: string, birthDate: string) => {
+      const held = heldSignIn.current;
+      const res = await getAuthPort().confirmBirth(challenge, birthDate);
+      if (res.ok) heldSignIn.current = null;
+      return handleSignInResult(res, held?.mode ?? "password", held ? { secret: held.secret, usesCard: held.usesCard, birthDate } : undefined);
+    },
+    [handleSignInResult]
+  );
+
+  /** Sign in with the phone's own saved sign-in (password or card code, and the date of birth), when the college can't be reached. */
+  const unlockOnPhone = useCallback(
+    async (secret: string, birthDate: string | null, method?: "password" | "card") => {
+      const r = await unlockFromVault(secret, birthDate, method);
+      if (!r.ok) {
+        return {
+          ok: false as const,
+          wiped: r.reason === "wiped",
+          error: r.reason === "wiped"
+            ? "Too many tries. Sign in again with your username and password."
+            : "That doesn't match. Check it and try again.",
+        };
+      }
+      const saved = r.user as { user: User; permissions: Permission[]; serverKeys?: string[] };
+      setToken(r.token);
+      await handleSignInResult({ ok: true, user: saved.user, mustChange: false, permissions: saved.permissions, serverKeys: saved.serverKeys }, "password");
+      return { ok: true as const };
+    },
+    [handleSignInResult]
+  );
+
+  const signInWithFace = useCallback(
+    async (req: import("../data/domains/auth/authPort").FaceLoginRequest) => {
+      const port = getAuthPort();
+      const res = await port.signInWithFace(req);
+      return handleSignInResult(res, "face");
     },
     [handleSignInResult]
   );
@@ -399,11 +502,15 @@ function useStoreValue() {
 
   const signOut = useCallback(() => {
     void getAuthPort().signOut();
+    // Signing out of the phone app clears what it kept for the person ; unsent marks stay until they are sent.
+    void wipePerson().catch(() => {});
     setCurrentUser(null);
     setImpersonating(null);
+    endStudentView();
     setGrantedPermissions(null);
+    setServerKeys(null);
     setWantedRoute("editor");
-  }, []);
+  }, [endStudentView]);
 
   /**
    * A reload should not be a sign-in. If the stored session still stands, the
@@ -416,8 +523,9 @@ function useStoreValue() {
       if (!live || !res || !res.ok) return;
       setCurrentUser(res.user);
       setGrantedPermissions(isBackendDomain("auth") ? res.permissions : null);
+      setServerKeys(isBackendDomain("auth") ? res.serverKeys ?? null : null);
       setWantedRoute(ROLE_HOME[res.user.role]);
-      void loadBackendLists(res.permissions);
+      if (mayLoadOfficeLists(res.user)) void loadBackendLists(res.permissions);
     }).catch(() => { /* backend unreachable — sign in normally */ });
     return () => { live = false; };
   }, [loadBackendLists]);
@@ -435,27 +543,63 @@ function useStoreValue() {
     return true;
   }, [snap, currentUser, commit, log, toast]);
 
-  /** Light, dark, or follow the device. Light and dark are also kept on the account. */
-  const setThemePref = useCallback((next: ThemePref) => {
-    setThemePrefState(next);
-    if (prefKey) { try { localStorage.setItem(prefKey, next); } catch { /* private window */ } }
-    if (next !== "auto") void setThemeRef.current(next);
-  }, [prefKey]);
+  /**
+   * The server took a new password; the session may now go on. The office lists
+   * were held back until now (see mayLoadOfficeLists), so they load here; the
+   * timetables follow by themselves once the flag is off.
+   */
+  const passwordChosen = useCallback(() => {
+    const next = currentUser ? { ...currentUser, mustChangePassword: false } : null;
+    setCurrentUser(next);
+    toast("Password changed", "ok");
+    if (grantedPermissions && mayLoadOfficeLists(next)) void loadBackendLists(grantedPermissions);
+  }, [currentUser, grantedPermissions, loadBackendLists, toast]);
 
-  const setTheme = useCallback(async (next: Theme) => {
-    if (prefKey && themePref) { try { localStorage.setItem(prefKey, next); } catch { /* ignore */ } setThemePrefState(next); }
-    if (!snap || !effectiveUser || next === accountTheme) return;
-    const updated = { ...effectiveUser, theme: next };
-    if (impersonating) setImpersonating(updated); else setCurrentUser(updated);
-    await commit({ users: snap.users.map((u) => (u.id === updated.id ? updated : u)) });
-  }, [snap, effectiveUser, impersonating, accountTheme, commit, prefKey, themePref]);
-  const setThemeRef = useRef(setTheme);
-  setThemeRef.current = setTheme;
+  /**
+   * Light, dark or follow the device, saved on the account. While viewing as
+   * someone, or before choosing one's own password, the change lasts only for
+   * this sitting.
+   */
+  const setThemePref = useCallback(async (next: ThemePref) => {
+    if (!currentUser || next === currentUser.theme) return;
+    const updated = { ...currentUser, theme: next };
+    setCurrentUser(updated);
+    if (isBackendDomain("auth")) {
+      // Viewing as someone, or before choosing one's own password, the server keeps it as it was.
+      if (impersonating || currentUser.mustChangePassword) return;
+      try {
+        await apiRequest("/api/auth/me/theme", { method: "PUT", body: JSON.stringify({ theme: next }) });
+      } catch {
+        toast("The look changed here, but could not be saved to your account. It will go back next time.", "bad");
+      }
+    } else if (snap) {
+      await commit({ users: snap.users.map((u) => (u.id === updated.id ? updated : u)) });
+    }
+  }, [currentUser, impersonating, snap, commit, toast]);
+  const setThemeRef = useRef(setThemePref);
+  setThemeRef.current = setThemePref;
+  /** Carry over a look chosen on this browser before it was kept on the account. */
+  useEffect(() => {
+    if (!currentUser || impersonating || currentUser.mustChangePassword) return;
+    const old = takeOldChoice(currentUser.id);
+    if (old && old !== "light" && currentUser.theme === "light") void setThemeRef.current(old);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [currentUser?.id, currentUser?.mustChangePassword]);
 
   const resetPassword = useCallback(async (userId: string) => {
     if (!snap) return null;
     const target = snap.users.find((u) => u.id === userId);
     if (!target) return null;
+    // With a server, the server makes a one-time password and is the only place it is set.
+    if (isBackendDomain("users")) {
+      try {
+        const res = await apiRequest<{ password: string }>(`/api/users/${userId}/reset-password`, { method: "POST" });
+        return res.password;
+      } catch (err) {
+        toast(err instanceof Error ? err.message : String(err), "bad");
+        return null;
+      }
+    }
     const plain = defaultPasswordFor(target.username);
     const passwordHash = await hashPassword(plain);
     await commit({
@@ -475,6 +619,16 @@ function useStoreValue() {
   }, [snap, toast]);
 
   const stopImpersonating = useCallback(() => setImpersonating(null), []);
+
+  const viewAsStudent = useCallback(async (student: Student) => {
+    try {
+      const { token } = await openStudentView(student.id); // the server notes who looked
+      setStudentView({ name: student.name, rollNo: student.rollNo, className: student.className ?? `${student.stream} · year ${student.year} · ${student.section}`, status: student.status, token });
+    } catch (e) {
+      toast(e instanceof Error ? e.message : "Could not open the student's view", "bad");
+    }
+  }, [toast]);
+  const stopViewingStudent = endStudentView;
 
   // -------------------------------------------------------------- timetable
   /** Puts the open timetable's grid wherever timetables live. */
@@ -565,17 +719,20 @@ function useStoreValue() {
    */
   const newDraft = useCallback(async (
     name: string,
-    opts: { from: string | null; configFrom?: string | null; note?: string },
+    opts: { from: string | null; configFrom?: string | null; note?: string; wholeCollege?: boolean },
   ) => {
     if (!rawSnap || !permitted("timetable.manage")) { toast("Your role cannot create timetables", "bad"); return null; }
+    if (opts.wholeCollege && !serverTimetables) { toast("The whole college needs the server", "bad"); return null; }
     if (serverTimetables) {
-      const created = await remote.act("create the draft", (p) => p.create({
-        name: name.trim() || "Untitled draft",
-        note: opts.note ?? "",
-        fromId: opts.from,
-        // Setup falls back to the grid's source, then to whatever is open.
-        configFromId: opts.configFrom ?? opts.from ?? activeTimetable?.id ?? null,
-      }));
+      const created = await remote.act("create the draft", (p) => p.create(opts.wholeCollege
+        ? { name: name.trim() || "Whole college draft", note: opts.note ?? "", fromId: null, configFromId: null, wholeCollege: true }
+        : {
+          name: name.trim() || "Untitled draft",
+          note: opts.note ?? "",
+          fromId: opts.from,
+          // Setup falls back to the grid's source, then to whatever is open.
+          configFromId: opts.configFrom ?? opts.from ?? activeTimetable?.id ?? null,
+        }));
       if (!created) return null;
       remote.put(created);
       remote.open(created.id);
@@ -989,10 +1146,10 @@ function useStoreValue() {
   }, [toast]);
 
   return {
-    ready, snap, maps, route, setRoute, goHome, allowedRoutes, theme, setTheme, themePref: pref, setThemePref,
+    ready, snap, maps, route, home, setRoute, goHome, allowedRoutes, thing, focus, openThing, closeThing, theme, setTheme: setThemePref, themePref: pref, setThemePref,
     sidebarMode, setSidebarMode, toggleSidebarWidth, toggleSidebarVisible,
-    currentUser, effectiveUser, impersonating, signIn, signInWithQr, signOut,
-    changePassword, resetPassword, impersonate, stopImpersonating, permitted,
+    currentUser, effectiveUser, impersonating, studentView, viewAsStudent, stopViewingStudent, signIn, signInWithQr, confirmBirth, unlockOnPhone, signInWithFace, signOut,
+    changePassword, passwordChosen, resetPassword, impersonate, stopImpersonating, permitted, serverKeys: keys,
     activeTimetable, visibleTimetables, editable, setupEditable, violations, violationsByCell,
     viewMode, setViewMode, focusSectionId, setFocusSectionId,
     focusTeacherId, setFocusTeacherId,

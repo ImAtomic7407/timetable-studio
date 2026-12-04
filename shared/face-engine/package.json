@@ -1,0 +1,7 @@
+{
+  "name": "face-engine",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "description": "Find the face (YuNet), straighten it, make a face template (AuraFace/SFace). Pure functions; the runtime (onnxruntime) is passed in. Used by the face lab and the portal (@face)."
+}

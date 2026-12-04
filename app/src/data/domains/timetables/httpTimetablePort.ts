@@ -27,8 +27,10 @@ export const httpTimetablePort: TimetablePort = {
     return toAppTimetable(await post(base, {
       name: input.name,
       note: input.note,
-      ...(input.fromId ? { fromId: input.fromId } : {}),
-      ...(input.configFromId ? { configFromId: input.configFromId } : {}),
+      ...(input.wholeCollege ? { wholeCollege: true } : {
+        ...(input.fromId ? { fromId: input.fromId } : {}),
+        ...(input.configFromId ? { configFromId: input.configFromId } : {}),
+      }),
     }));
   },
 

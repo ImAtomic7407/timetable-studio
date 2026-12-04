@@ -1,10 +1,11 @@
-import type { LeavePart, LeaveRequest, LeaveStatus } from "@prisma/client";
-import { teacherCodeFor, type Timetable } from "@core";
+import type { LeavePart, LeaveRequest, LeaveStatus, Prisma } from "@prisma/client";
+import type { Timetable } from "@core";
 import { prisma } from "../db/client.js";
 import { recordAudit } from "./audit.js";
 import { checkDate, localDate, publishedTimetable } from "./attendance.js";
 import { noteInThread, notify, settle, usersWith } from "./notifications.js";
 import { ConflictError, ForbiddenError, NotFoundError, ValidationError } from "./errors.js";
+import { teacherIdFor } from "./teacherKeys.js";
 
 /**
  * Teacher leave. A teacher asks for leave from their own account; the request
@@ -58,16 +59,19 @@ const MAX_DAYS = 60;
 
 /** The published timetable's teacher for a teacher account, or null. */
 export async function teacherOfUser(userId: string, tt: Timetable | null) {
-  const user = await prisma.user.findUnique({ where: { id: userId }, include: { teacher: true } });
-  const code = user?.teacher?.employeeCode;
-  if (!tt || !code) return null;
-  return tt.config.teachers.find((t) => t.id === code || teacherCodeFor(t.id) === code) ?? null;
+  if (!tt) return null;
+  const user = await prisma.user.findUnique({
+    where: { id: userId },
+    select: { teacherAccount: { select: { teacher: { select: { keys: { select: { key: true } } } } } } },
+  });
+  const keys = new Set(user?.teacherAccount?.teacher.keys.map((k) => k.key));
+  return tt.config.teachers.find((t) => keys.has(t.id)) ?? null;
 }
 
 /** The accounts that belong to a timetable teacher (usually one). */
 export async function accountsOf(teacherKey: string): Promise<string[]> {
   const users = await prisma.user.findMany({
-    where: { isActive: true, teacher: { employeeCode: { in: [teacherKey, teacherCodeFor(teacherKey)] } } },
+    where: { isActive: true, teacherAccount: { teacher: { keys: { some: { key: teacherKey } } } } },
     select: { id: true },
   });
   return users.map((u) => u.id);
@@ -135,9 +139,21 @@ function cleanInput(input: LeaveInput) {
   return { fromDate, toDate, part, reason };
 }
 
+/**
+ * Check and save one teacher's leave with nobody else doing the same for that teacher
+ * at that moment, so two overlapping requests sent together cannot both get through.
+ * The lock is held until the transaction ends.
+ */
+function forTeacher<T>(teacherKey: string, work: (tx: Prisma.TransactionClient) => Promise<T>): Promise<T> {
+  return prisma.$transaction(async (tx) => {
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`leave:${teacherKey}`}))`;
+    return work(tx);
+  });
+}
+
 /** Refuse leave that overlaps leave the teacher already has or has asked for. */
-async function checkOverlap(teacherKey: string, c: { fromDate: string; toDate: string; part: LeavePart }, exceptId?: string) {
-  const clash = await prisma.leaveRequest.findMany({
+async function checkOverlap(db: Prisma.TransactionClient, teacherKey: string, c: { fromDate: string; toDate: string; part: LeavePart }, exceptId?: string) {
+  const clash = await db.leaveRequest.findMany({
     where: {
       teacherKey,
       ...(exceptId ? { id: { not: exceptId } } : {}),
@@ -165,10 +181,11 @@ export async function requestLeave(input: LeaveInput, userId: string, now = new 
   if (!teacher) throw new ForbiddenError("Your account is not linked to a teacher on the published timetable");
   const c = cleanInput(input);
   if (c.fromDate < localDate(now)) throw new ValidationError("Leave can't start in the past — ask the registrar to record it");
-  await checkOverlap(teacher.id, c);
-
-  const row = await prisma.leaveRequest.create({
-    data: { teacherKey: teacher.id, teacherName: teacher.name, ...c, status: "PENDING", requestedByUserId: userId },
+  const row = await forTeacher(teacher.id, async (tx) => {
+    await checkOverlap(tx, teacher.id, c);
+    return tx.leaveRequest.create({
+      data: { teacherKey: teacher.id, teacherId: await teacherIdFor(teacher.id, teacher.name, tx), teacherName: teacher.name, ...c, status: "PENDING", requestedByUserId: userId },
+    });
   });
   const approvers = (await usersWith("leave.approve")).filter((id) => id !== userId);
   await notify(approvers, {
@@ -189,18 +206,20 @@ export async function addLeave(input: LeaveInput & { teacherKey: string }, actor
   const teacher = tt?.config.teachers.find((t) => t.id === input.teacherKey);
   if (!teacher) throw new NotFoundError("Teacher", input.teacherKey);
   const c = cleanInput(input);
-  await checkOverlap(teacher.id, c);
-
-  const row = await prisma.leaveRequest.create({
-    data: {
-      teacherKey: teacher.id,
-      teacherName: teacher.name,
-      ...c,
-      status: "APPROVED",
-      requestedByUserId: actorUserId,
-      decidedByUserId: actorUserId,
-      decidedAt: now,
-    },
+  const row = await forTeacher(teacher.id, async (tx) => {
+    await checkOverlap(tx, teacher.id, c);
+    return tx.leaveRequest.create({
+      data: {
+        teacherKey: teacher.id,
+        teacherId: await teacherIdFor(teacher.id, teacher.name, tx),
+        teacherName: teacher.name,
+        ...c,
+        status: "APPROVED",
+        requestedByUserId: actorUserId,
+        decidedByUserId: actorUserId,
+        decidedAt: now,
+      },
+    });
   });
   const accounts = await accountsOf(teacher.id);
   await noteInThread(accounts, `The office has put you on leave for ${describeDates(row)}${c.reason ? ` — ${c.reason}` : ""}. Your classes will be covered.`, actorUserId);
@@ -226,11 +245,15 @@ export async function decideLeave(
   if (!row) throw new NotFoundError("Leave", id);
   if (row.status !== "PENDING") throw new ConflictError(`This request was already ${STATUS_OUT[row.status]}`);
   const note = (decision.note ?? "").trim().slice(0, 300);
-  if (decision.approve) await checkOverlap(row.teacherKey, row, row.id);
-
-  const updated = await prisma.leaveRequest.update({
-    where: { id },
-    data: { status: decision.approve ? "APPROVED" : "DECLINED", decidedByUserId: actorUserId, decidedAt: now, decisionNote: note },
+  const updated = await forTeacher(row.teacherKey, async (tx) => {
+    if (decision.approve) await checkOverlap(tx, row.teacherKey, row, row.id);
+    // Answered by someone else at the same moment: the first answer stands.
+    const r = await tx.leaveRequest.updateMany({
+      where: { id, status: "PENDING" },
+      data: { status: decision.approve ? "APPROVED" : "DECLINED", decidedByUserId: actorUserId, decidedAt: now, decisionNote: note },
+    });
+    if (r.count === 0) throw new ConflictError("Someone else answered this request at the same moment — reload to see their answer");
+    return tx.leaveRequest.findUniqueOrThrow({ where: { id } });
   });
   await settle(id, "leave.requested");
   await noteInThread(await accountsOf(row.teacherKey),

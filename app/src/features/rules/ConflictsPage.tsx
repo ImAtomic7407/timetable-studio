@@ -3,7 +3,7 @@ import { parseCellKey } from "../../domain/types";
 import { PageName } from "../../shell/PageName";
 
 export function ConflictsPage() {
-  const { violations, maps, setRoute, setSelection, setViewMode, setFocusSectionId, activeTimetable } = useStore();
+  const { violations, maps, setRoute, setSelection, setViewMode, setFocusSectionId } = useStore();
 
   const groups = new Map<string, typeof violations>();
   for (const v of violations) groups.set(v.ruleName, [...(groups.get(v.ruleName) ?? []), v]);
@@ -19,19 +19,17 @@ export function ConflictsPage() {
   return (
     <div className="page scroll">
       <PageName route="conflicts" />
-      <p className="lede">
-        Everything the live rules object to in <strong>{activeTimetable?.name}</strong>. Hard conflicts
-        block publishing; soft ones do not.
-      </p>
+      <p className="lede">Hard conflicts block publishing; soft ones do not.</p>
 
       {violations.length === 0 ? (
         <div className="panel empty"><b>Nothing to answer for</b>Every rule carrying weight is satisfied.</div>
       ) : (
-        [...groups.entries()].map(([rule, list]) => (
+        [...groups.entries()].sort(([, a], [, b]) => Number(!!b[0].special) - Number(!!a[0].special)).map(([rule, list]) => (
           <div key={rule}>
             <div className="section-head">
               <h2>{rule}</h2>
               <div className="rest">
+                {list[0].special && <span className="rule-special on">Special rule</span>}
                 <span className={`pill ${list[0].severity === "hard" ? "" : "gold"}`}>
                   {list.length} · {list[0].severity}
                 </span>

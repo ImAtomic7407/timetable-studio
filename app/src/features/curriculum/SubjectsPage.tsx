@@ -28,8 +28,6 @@ export function SubjectsPage() {
   return (
     <div className="page scroll">
       <h1>Subjects</h1>
-      <p className="lede">The catalogue the grid draws from. Weekly count here is the default; a section can
-        override it under Per-class subjects.</p>
 
       <div className="section-head">
         <h2>{rows.length} of {snap.subjects.length}</h2>

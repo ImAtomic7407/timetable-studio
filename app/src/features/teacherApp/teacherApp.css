@@ -5,34 +5,22 @@
    renamed (btn→tb, page→tpage, live→is-live …).
    ============================================================ */
 .tapp {
-  color-scheme: light;
-  --ground: #eef1ee; --surface: #ffffff; --sunk: #e6eae6; --line: #d3d9d4; --line-strong: #aeb8b1;
-  --ink: #0f1a16; --ink-2: #2f3c37; --quiet: #4d5a54;
-  --brand: #0e4a39; --brand-hover: #0b3c2e; --brand-soft: #dcebe4; --brand-text: #0e4a39; --on-brand: #f3f8f5; --on-brand-2: #bcd6ca;
-  --live: #0c7a55; --live-on-brand: #7ee2b4; --switch-on: #0e4a39;
-  --cover: #9a4300; --cover-soft: #fbeadb; --cover-line: #e7b58a; --cover-on-brand: #ffd3a8;
-  --danger: #a3261c; --focus: #0f6fd6;
-  --shadow: 0 1px 2px rgba(15, 26, 22, .06), 0 10px 30px -12px rgba(15, 26, 22, .22);
-  --shadow-lift: 0 2px 4px rgba(15, 26, 22, .08), 0 22px 44px -16px rgba(14, 74, 57, .45);
-  --drop-lift: drop-shadow(0 2px 3px rgba(15, 26, 22, .1)) drop-shadow(0 14px 18px rgba(14, 74, 57, .28));
+  /* Colours come from tokens.css (the crest palette shared with the office and the
+     student app); these are only the teacher side's own names for some of them.
+     --brand, --ink, --line, --surface, --danger, --focus and --shadow are used as they are. */
+  --ground: var(--bg); --sunk: var(--surface-2); --line-strong: var(--line-2); --quiet: var(--mute);
+  --on-brand-2: color-mix(in srgb, var(--on-brand) 78%, var(--brand));
+  --live: var(--ok); --live-on-brand: color-mix(in srgb, var(--ok) 45%, var(--on-brand)); --switch-on: var(--brand);
+  --cover: var(--accent-text); --cover-soft: var(--accent-soft); --cover-line: var(--accent-line); --cover-on-brand: var(--accent);
+  --shadow-lift: var(--shadow-lg);
+  --drop-lift: var(--drop-shadow);
   --display: "Fraunces", Georgia, "Times New Roman", serif;
   --sans: "Public Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
   --ease-out: cubic-bezier(.16, 1, .3, 1);
-  --snap: cubic-bezier(.3, 1.28, .42, 1);
+  --snap: cubic-bezier(.25, 1, .5, 1);
   /* Real springs (a bounce that settles), used where something should feel liquid. */
   --spring: linear(0, 0.046, 0.159, 0.307, 0.468, 0.622, 0.759, 0.873, 0.961, 1.024, 1.065, 1.087, 1.095, 1.092, 1.082, 1.068, 1.053, 1.038, 1.025, 1.014, 1.005, 0.998, 0.994, 0.992, 0.991, 0.991, 1);
   --spring-soft: linear(0, 0.047, 0.158, 0.297, 0.441, 0.574, 0.69, 0.786, 0.861, 0.918, 0.959, 0.986, 1.004, 1.014, 1.019, 1.02, 1.019, 1.017, 1.014, 1.011, 1);
-}
-:root[data-theme="dark"] .tapp {
-  color-scheme: dark;
-  --ground: #0b100e; --surface: #131a17; --sunk: #1a2320; --line: #28332f; --line-strong: #3d4a45;
-  --ink: #edf3f0; --ink-2: #c8d2cd; --quiet: #9eaaa4;
-  --brand: #16513f; --brand-hover: #1b5f4a; --brand-soft: #173229; --brand-text: #6fdcab; --on-brand: #f0f7f3; --on-brand-2: #b3d5c6;
-  --live: #5fd6a2; --live-on-brand: #8af0c0; --switch-on: #2f8a6a;
-  --cover: #f2a65e; --cover-soft: #2b1d10; --cover-line: #6e4521; --danger: #ff8a7a; --focus: #7cb8ff;
-  --shadow: 0 1px 2px rgba(0,0,0,.4), 0 12px 30px -14px rgba(0,0,0,.7);
-  --shadow-lift: 0 2px 4px rgba(0,0,0,.45), 0 24px 48px -18px rgba(0,0,0,.85);
-  --drop-lift: drop-shadow(0 2px 3px rgba(0,0,0,.45)) drop-shadow(0 14px 20px rgba(0,0,0,.55));
 }
 
 /* The frame: exactly one screen tall. Nothing on the page itself scrolls;
@@ -44,6 +32,7 @@
   font: 15px/1.55 var(--sans); -webkit-font-smoothing: antialiased;
 }
 .tapp:has(> .viewing) { grid-template-rows: auto auto minmax(0, 1fr); }
+.tapp .ttophost { min-width: 0; }
 .tapp .tscreen { position: relative; overflow: hidden; min-height: 0; }
 .tapp .tscreen > .enter { height: 100%; animation: t-enter .56s var(--ease-out) both; transform-origin: 50% 0; }
 /* The page's own blocks then arrive one after another, so a move reads as a move. */
@@ -66,7 +55,7 @@
 .tapp .err { color: var(--danger); font-weight: 600; font-size: 13.5px; margin: 8px 0 0; }
 .tapp .t-empty { padding: 28px; border: 1px dashed var(--line-strong); border-radius: 18px; color: var(--ink-2); max-width: 560px; }
 .tapp .t-empty b { display: block; font-family: var(--display); font-size: 20px; font-weight: 600; color: var(--ink); margin-bottom: 4px; }
-.tapp .ttoast .ti { background: #b85a12; }
+.tapp .ttoast .ti { background: var(--accent); }
 
 /* A short desktop window: tighten the brief so the day still fits one screen. */
 @media (max-height: 780px) {
@@ -74,7 +63,6 @@
   .tapp .brief h1 { font-size: 32px; }
   .tapp .daysum { gap: 12px 16px; padding-top: 16px; }
   .tapp .daysum dd { font-size: 22px; }
-  .tapp .ttop { padding-block: 12px; }
 }
 .tapp body { background: var(--ground); color: var(--ink); font: 15px/1.55 var(--sans); -webkit-font-smoothing: antialiased; }
 .tapp * { box-sizing: border-box; }
@@ -85,7 +73,7 @@
 .tapp .num { font-variant-numeric: tabular-nums; }
 .tapp .seg { display: inline-flex; padding: 3px; border-radius: 10px; background: var(--sunk); gap: 2px; }
 .tapp .seg button { border: 0; background: none; padding: 6px 12px; border-radius: 8px; font-size: 13px; font-weight: 600; color: var(--quiet); }
-.tapp .seg button[aria-pressed="true"] { background: var(--surface); color: var(--ink); box-shadow: 0 1px 2px rgba(0,0,0,.12); }
+.tapp .seg button[aria-pressed="true"] { background: var(--surface); color: var(--ink); box-shadow: var(--shadow-sm); }
 .tapp .tb { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 40px; padding: 0 16px; border-radius: 10px; border: 1px solid var(--line-strong); background: var(--surface); font-weight: 600; font-size: 14px; color: var(--ink); transition: background .15s, border-color .15s, transform .12s; }
 .tapp .tb:hover { border-color: var(--ink-2); }
 .tapp .tb:active { transform: scale(.97); }
@@ -95,20 +83,12 @@
 .tapp .tb.danger { color: var(--danger); }
 .tapp .tb:disabled { opacity: .45; cursor: not-allowed; transform: none; }
 .tapp .tb.sm { min-height: 34px; padding: 0 12px; font-size: 13px; }
-.tapp .ttop { display: flex; align-items: center; gap: 16px; padding: 16px 28px; border-bottom: 1px solid var(--line); background: var(--surface); }
-.tapp .mark { font-family: var(--display); font-weight: 600; font-size: 19px; letter-spacing: -.01em; font-variation-settings: "opsz" 36; }
-.tapp .ttop .when { color: var(--ink-2); font-size: 14px; }
-.tapp .ttop .grow { flex: 1; }
-.tapp .twho { display: flex; align-items: center; gap: 10px; font-size: 14px; font-weight: 600; }
-.tapp .twho small { display: block; font-weight: 400; color: var(--quiet); font-size: 12.5px; }
 .tapp .tavatar { width: 36px; height: 36px; border-radius: 50%; display: grid; place-items: center; background: var(--brand); color: var(--on-brand); font-family: var(--display); font-weight: 600; font-size: 15px; flex: none; }
-.tapp.narrow .ttop { padding: 14px 20px 12px; }
-.tapp.narrow .ttop .when, .tapp.narrow .twho > div { display: none; }
 .tapp .tpage { height: 100%; overflow-y: auto; padding: 32px 28px 120px; }
-.tapp .tpage-in { max-width: 1040px; margin: 0 auto; }
-.tapp.narrow .tpage { padding: 22px 18px 110px; }
+.tapp .tpage-in { max-width: 1180px; margin: 0 auto; }
+/* The floating menu button sits over the last lines, so every page leaves room under it. */
+.tapp.narrow .tpage { padding: 22px max(18px, env(safe-area-inset-right, 0px)) calc(96px + env(safe-area-inset-bottom, 0px)) max(18px, env(safe-area-inset-left, 0px)); }
 .tapp h1.pt { font-family: var(--display); font-weight: 600; font-size: 30px; line-height: 1.15; letter-spacing: -.015em; margin: 0 0 6px; font-variation-settings: "opsz" 72; text-wrap: balance; }
-.tapp .tlede { margin: 0 0 26px; color: var(--ink-2); max-width: 60ch; }
 .tapp .today { height: 100%; display: grid; grid-template-columns: minmax(280px, 380px) minmax(0, 1fr); }
 .tapp .brief { padding: 40px 32px 40px 40px; display: flex; flex-direction: column; gap: 28px; border-right: 1px solid var(--line); overflow-y: auto; }
 .tapp .brief .date { margin: 0; color: var(--ink-2); font-size: 15px; font-weight: 500; }
@@ -127,8 +107,6 @@
 .tapp .nextup .k { font-size: 13px; color: var(--quiet); }
 .tapp .nextup .v { font-weight: 600; margin-top: 2px; }
 .tapp .nextup .v span { color: var(--ink-2); font-weight: 400; }
-.tapp .hintkeys { margin: auto 0 0; font-size: 13px; color: var(--quiet); }
-.tapp .hintkeys kbd { font: 600 12px var(--sans); padding: 1px 6px; border: 1px solid var(--line-strong); border-bottom-width: 2px; border-radius: 5px; color: var(--ink-2); }
 .tapp .deckwrap { position: relative; min-height: 0; overflow: hidden; }
 .tapp .deck { height: 100%; overflow-y: auto; scroll-snap-type: y mandatory; overscroll-behavior: contain; scrollbar-width: none; padding: 0 96px 0 40px; outline: none; container-type: size; --card-h: clamp(290px, 46cqh, 370px); }
 .tapp .deck::-webkit-scrollbar { display: none; }
@@ -151,15 +129,15 @@
 .tapp .card.free .c-sub { color: var(--ink-2); font-weight: 500; }
 .tapp .card.now.free .c-sub { color: var(--on-brand); }
 .tapp .c-meta { display: flex; flex-wrap: wrap; gap: 8px 28px; margin: 18px 0 0; padding-top: 16px; border-top: 1px solid var(--line); }
-.tapp .card.now .c-meta { border-top-color: rgba(255,255,255,.18); }
+.tapp .card.now .c-meta { border-top-color: color-mix(in srgb, var(--on-brand) 18%, transparent); }
 .tapp .c-meta dt { font-size: 12.5px; color: var(--quiet); }
 .tapp .card.now .c-meta dt { color: var(--on-brand-2); }
 .tapp .c-meta dd { margin: 1px 0 0; font-weight: 600; font-size: 15px; }
 .tapp .c-cover { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; margin-top: 14px; padding: 9px 12px 9px 14px; border-radius: 12px; background: var(--cover-soft); color: var(--cover); font-size: 13.5px; font-weight: 600; }
 .tapp .c-cover.ok { background: var(--brand-soft); color: var(--brand-text); }
-.tapp .card.now .c-cover { background: rgba(255,255,255,.1); color: var(--cover-on-brand); }
+.tapp .card.now .c-cover { background: color-mix(in srgb, var(--on-brand) 10%, transparent); color: var(--cover-on-brand); }
 .tapp .c-cover button { margin-left: auto; border: 0; background: none; padding: 2px 0; font-size: 13.5px; font-weight: 600; color: inherit; text-decoration: underline; text-underline-offset: 3px; }
-.tapp .c-bar { position: relative; margin-top: 16px; height: 3px; border-radius: 3px; background: rgba(255,255,255,.16); overflow: hidden; }
+.tapp .c-bar { position: relative; margin-top: 16px; height: 3px; border-radius: 3px; background: color-mix(in srgb, var(--on-brand) 16%, transparent); overflow: hidden; }
 .tapp .c-bar i { position: absolute; inset: 0; transform-origin: 0 50%; transform: scaleX(var(--p, 0)); background: var(--live-on-brand); transition: transform .6s var(--ease-out); }
 .tapp .card.past .c-sub, .tapp .card.past .c-per { color: var(--ink-2); }
 .tapp .card.past .c-label svg { color: var(--live); }
@@ -169,9 +147,9 @@
 @keyframes arrive { 0% { box-shadow: 0 0 0 0 var(--cover); } 30% { box-shadow: 0 0 0 7px var(--cover-line); } 100% { box-shadow: var(--shadow); } }
 .tapp .rail { position: absolute; right: 26px; top: 50%; transform: translateY(-50%); display: flex; flex-direction: column; gap: 4px; }
 .tapp .rail button { position: relative; display: flex; align-items: center; justify-content: flex-end; gap: 8px; border: 0; background: none; padding: 5px 0; font-size: 12px; font-weight: 600; color: var(--quiet); font-variant-numeric: tabular-nums; }
-.tapp .rail button i { width: 14px; height: 3px; border-radius: 2px; background: var(--line-strong); transition: width .3s var(--ease-out), background .3s; }
+.tapp .rail button i { width: 26px; height: 3px; border-radius: 2px; background: var(--line-strong); transform: scaleX(.54); transform-origin: right center; transition: transform .3s var(--ease-out), background .3s; }
 .tapp .rail button.on { color: var(--ink); }
-.tapp .rail button.on i { width: 26px; background: var(--ink); }
+.tapp .rail button.on i { transform: none; background: var(--ink); }
 .tapp .rail button.is-live i { background: var(--live); }
 .tapp .rail button.cv i { background: var(--cover); }
 .tapp .backnow { position: absolute; left: 50%; bottom: 26px; transform: translateX(-50%); border: 0; border-radius: 999px; padding: 10px 16px 10px 12px; background: var(--ink); color: var(--ground); font-size: 13.5px; font-weight: 600; display: inline-flex; gap: 8px; align-items: center; box-shadow: var(--shadow); transition: opacity .2s, transform .3s var(--ease-out); z-index: 2; }
@@ -179,39 +157,50 @@
 .tapp.narrow .today { grid-template-columns: 1fr; grid-template-rows: auto 1fr; }
 .tapp.narrow .brief { border-right: 0; padding: 18px 22px 4px; gap: 0; overflow: visible; }
 .tapp.narrow .brief h1 { font-size: 26px; }
-.tapp.narrow .daysum, .tapp.narrow .nextup, .tapp.narrow .hintkeys { display: none; }
+.tapp.narrow .daysum, .tapp.narrow .nextup { display: none; }
 .tapp.narrow .stateline { font-size: 14.5px; margin-top: 8px; }
-.tapp.narrow .deck { padding: 0 46px 0 18px; --card-h: clamp(280px, 60cqh, 390px); }
-.tapp.narrow .deckcol { gap: 18px; }
+/* A phone scrolls the periods freely (no snapping); the cards keep the same depth look. */
+.tapp.narrow .deck { scroll-snap-type: none; padding: 0 max(16px, env(safe-area-inset-right, 0px)) 0 max(16px, env(safe-area-inset-left, 0px)); --card-h: clamp(276px, 58cqh, 344px); mask-image: linear-gradient(to bottom, transparent, black 24px, black calc(100% - 24px), transparent); }
+.tapp.narrow .c-label { margin-top: 16px; }
+.tapp.narrow .card.lunch { height: 96px; padding-block: 0; }
+.tapp.narrow .rail { display: none; }
+.tapp.narrow .deckcol { gap: 14px; }
 .tapp.narrow .card { padding: 24px 22px 22px; border-radius: 24px; }
 .tapp.narrow .c-sub { font-size: 26px; }
-.tapp.narrow .rail { right: 12px; }
-.tapp.narrow .rail button span { display: none; }
-.tapp.narrow .backnow { bottom: 100px; }
+.tapp.narrow .backnow { bottom: 24px; }
 .tapp .ttoast { position: absolute; z-index: 30; top: 14px; left: 50%; width: min(460px, calc(100% - 28px)); transform: translate(-50%, -150%); visibility: hidden; transition: transform .42s var(--snap), visibility 0s .42s; display: flex; gap: 12px; align-items: flex-start; padding: 14px 14px 14px 16px; border-radius: 16px; background: var(--ink); color: var(--ground); box-shadow: var(--shadow-lift); }
 .tapp .ttoast.show { transform: translate(-50%, 0); visibility: visible; transition: transform .42s var(--snap); }
-.tapp .ttoast .ti { flex: none; width: 34px; height: 34px; border-radius: 10px; display: grid; place-items: center; background: #b85a12; color: #fff; }
+.tapp .ttoast .ti { flex: none; width: 34px; height: 34px; border-radius: 10px; display: grid; place-items: center; background: var(--accent); color: var(--on-accent); }
 .tapp .ttoast b { display: block; font-size: 14.5px; }
 .tapp .ttoast p { margin: 2px 0 0; font-size: 13.5px; opacity: .85; }
 .tapp .ttoast .ta { margin-left: auto; align-self: center; flex: none; border: 0; background: var(--ground); color: var(--ink); border-radius: 9px; padding: 7px 12px; font-size: 13px; font-weight: 700; }
-.tapp .tscrim { position: absolute; inset: 0; z-index: 18; background: rgba(8, 14, 12, .3); opacity: 0; pointer-events: none; transition: opacity .2s ease-out; }
+.tapp .tscrim { position: absolute; inset: 0; z-index: 18; background: var(--scrim); opacity: 0; pointer-events: none; transition: opacity .2s ease-out; }
 .tapp.menu-open .tscrim { opacity: 1; pointer-events: auto; }
 /* The menu drop. The sheet is always its open size and is revealed with a clip,
    so opening never re-lays out the page: it stays smooth on a slow phone.
    The outer box only carries the shadow, drawn from the clipped shape. */
-.tapp .drop { position: absolute; z-index: 20; right: 22px; bottom: calc(22px + env(safe-area-inset-bottom, 0px)); width: min(340px, calc(100% - 36px)); height: 356px; pointer-events: none; filter: var(--drop-lift); }
-.tapp .sheet { position: absolute; inset: 0; background: var(--brand); color: var(--on-brand);
+.tapp .drop { position: absolute; z-index: 20; right: 22px; bottom: calc(22px + env(safe-area-inset-bottom, 0px)); width: min(340px, calc(100% - 36px)); pointer-events: none; filter: var(--drop-lift); }
+/* The tray's height comes from its entries, so adding a tab grows it upward from the button. */
+.tapp .sheet { position: relative; background: var(--brand); color: var(--on-brand);
   clip-path: inset(calc(100% - 60px) 0 0 calc(100% - 60px) round 30px 30px 12px 30px);
   transition: clip-path .3s cubic-bezier(.4, 0, .2, 1), scale .18s ease-out; transform-origin: 100% 100%; }
 .tapp.menu-open .sheet { clip-path: inset(0 round 28px 28px 14px 28px); transition: clip-path .46s cubic-bezier(.22, 1, .36, 1), scale .18s ease-out; }
 .tapp .sheet:has(.toggle:active) { scale: .97; }
 .tapp .toggle { position: absolute; right: 0; bottom: 0; width: 60px; height: 60px; border: 0; background: none; color: inherit; display: grid; place-items: center; z-index: 2; border-radius: 30px; pointer-events: auto; }
-.tapp .toggle svg { transition: transform .4s cubic-bezier(.22, 1, .36, 1); }
-.tapp.menu-open .toggle svg { transform: rotate(135deg); }
-.tapp .badge { position: absolute; bottom: 31px; right: 11px; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px; background: #c4621a; color: #fff; font-size: 11px; font-weight: 700; display: grid; place-items: center; border: 2px solid var(--brand); transition: opacity .12s; z-index: 3; }
+/* On a phone the closed button is smaller and tucked closer to the corner, so it hides less of the page. */
+.tapp.narrow .drop { right: 14px; bottom: calc(14px + env(safe-area-inset-bottom, 0px)); width: min(340px, calc(100% - 28px)); }
+.tapp.narrow .sheet { clip-path: inset(calc(100% - 52px) 0 0 calc(100% - 52px) round 26px 26px 10px 26px); }
+.tapp.narrow.menu-open .sheet { clip-path: inset(0 round 28px 28px 14px 28px); }
+.tapp.narrow .toggle { width: 52px; height: 52px; border-radius: 26px; }
+/* Three lines that fold into a close mark. */
+.tapp .toggle path { transform-box: view-box; transform-origin: 11px 11px; transition: transform .38s cubic-bezier(.22, 1, .36, 1), opacity .2s; }
+.tapp.menu-open .toggle .l1 { transform: rotate(45deg) translateY(5px); }
+.tapp.menu-open .toggle .l2 { opacity: 0; transform: scaleX(.2); }
+.tapp.menu-open .toggle .l3 { transform: rotate(-45deg) translateY(-5px); }
+.tapp .badge { position: absolute; bottom: 31px; right: 11px; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px; background: var(--accent); color: var(--on-accent); font-size: 11px; font-weight: 700; display: grid; place-items: center; border: 2px solid var(--brand); transition: opacity .12s; z-index: 3; }
 .tapp.menu-open .badge { opacity: 0; }
 .tapp .badge[hidden] { display: none; }
-.tapp .menu { position: absolute; inset: 0 0 60px 0; padding: 18px 12px 4px; opacity: 0; transition: opacity .12s; pointer-events: none; }
+.tapp .menu { position: relative; max-height: calc(100dvh - 130px - env(safe-area-inset-bottom, 0px)); overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; padding: 18px 12px 64px; opacity: 0; transition: opacity .12s; pointer-events: none; }
 .tapp.menu-open .menu { opacity: 1; transition: opacity .16s ease-out .05s; pointer-events: auto; }
 /* Each entry rises into place a little after the one below it, bottom (nearest the button) first. */
 .tapp .menu > * { opacity: 0; transform: translateY(10px); transition: opacity .1s, transform .14s; }
@@ -219,14 +208,12 @@
   transition: opacity .24s ease-out calc(.08s + var(--o, 0) * 28ms), transform .4s cubic-bezier(.22, 1, .36, 1) calc(.06s + var(--o, 0) * 28ms); }
 .tapp .mhead { padding: 0 12px 10px; font-size: 13px; color: var(--on-brand-2); display: flex; justify-content: space-between; }
 .tapp .menu button { width: 100%; display: flex; align-items: center; gap: 14px; padding: 10px 12px; border: 0; border-radius: 14px; background: none; color: var(--on-brand); text-align: left; }
-.tapp .menu button:hover { background: rgba(255,255,255,.08); }
-.tapp .menu button[aria-current="page"] { background: rgba(255,255,255,.14); }
-.tapp .menu .ic { width: 38px; height: 38px; flex: none; border-radius: 11px; display: grid; place-items: center; background: rgba(255,255,255,.1); }
+.tapp .menu button:hover { background: color-mix(in srgb, var(--on-brand) 8%, transparent); }
+.tapp .menu button[aria-current="page"] { background: color-mix(in srgb, var(--on-brand) 14%, transparent); }
+.tapp .menu .ic { width: 38px; height: 38px; flex: none; border-radius: 11px; display: grid; place-items: center; background: color-mix(in srgb, var(--on-brand) 10%, transparent); }
 .tapp .menu .lb { display: block; font-family: var(--display); font-weight: 600; font-size: 18px; line-height: 1.2; font-variation-settings: "opsz" 36; }
-.tapp .menu small { display: block; font-size: 12.5px; color: var(--on-brand-2); }
-.tapp .menu .cnt { margin-left: auto; min-width: 22px; height: 22px; padding: 0 6px; border-radius: 11px; background: #c4621a; color: #fff; font-size: 12px; font-weight: 700; display: grid; place-items: center; }
+.tapp .menu .cnt { margin-left: auto; min-width: 22px; height: 22px; padding: 0 6px; border-radius: 11px; background: var(--accent); color: var(--on-accent); font-size: 12px; font-weight: 700; display: grid; place-items: center; }
 .tapp .tt-head { display: flex; justify-content: space-between; align-items: flex-end; gap: 16px; flex-wrap: wrap; margin-bottom: 22px; }
-.tapp .tt-head .tlede { margin: 0; }
 .tapp .tt-head > div:first-child { flex: 1 1 420px; }
 .tapp .weekwrap { overflow-x: auto; border: 1px solid var(--line); border-radius: 16px; background: var(--surface); }
 .tapp table.tweek { border-collapse: collapse; width: 100%; min-width: 860px; font-size: 13.5px; }
@@ -246,6 +233,10 @@
 .tapp .daypick { display: flex; gap: 6px; overflow-x: auto; margin-bottom: 16px; scrollbar-width: none; }
 .tapp .daypick button { flex: none; border: 1px solid var(--line); background: var(--surface); border-radius: 12px; padding: 8px 12px; font-size: 13px; font-weight: 600; color: var(--ink-2); }
 .tapp .daypick button[aria-pressed="true"] { background: var(--ink); color: var(--ground); border-color: var(--ink); }
+/* On a phone all six days fit on one line; today carries a gold dot. */
+.tapp.narrow .daypick { display: grid; grid-template-columns: repeat(auto-fit, minmax(0, 1fr)); overflow: visible; }
+.tapp.narrow .daypick button { padding: 8px 2px 7px; position: relative; }
+.tapp .daypick .dtoday { display: block; width: 6px; height: 6px; margin: 4px auto 0; border-radius: 50%; background: var(--accent); }
 .tapp .daylist { list-style: none; margin: 0; padding: 0; border: 1px solid var(--line); border-radius: 16px; background: var(--surface); }
 .tapp .daylist li { display: grid; grid-template-columns: 56px 1fr; gap: 12px; padding: 14px 16px; border-top: 1px solid var(--line); font-size: 14px; }
 .tapp .daylist li:first-child { border-top: 0; }
@@ -290,6 +281,14 @@
 .tapp .thead p { margin: 1px 0 0; font-size: 13px; color: var(--quiet); }
 .tapp .tbody { overflow-y: auto; padding: 24px 28px; display: flex; flex-direction: column; gap: 10px; }
 .tapp .tbody > * { flex-shrink: 0; }
+/* Notices the office sent to this teacher by name (OfficeNoticeSheet.tsx), at the top of the chat. */
+.tapp .foryou { align-self: stretch; width: 100%; margin: 0 0 8px; padding: 12px; border-radius: 16px; background: var(--surface); border: 1px solid var(--accent-line); }
+.tapp .foryou h2 { font-size: 12.5px; font-weight: 700; letter-spacing: .04em; color: var(--accent-text); margin: 2px 4px 8px; }
+.tapp .foryou ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+.tapp .foryou button { display: grid; gap: 2px; width: 100%; min-height: 44px; padding: 8px 10px; border-radius: 10px; text-align: left; color: var(--ink); }
+.tapp .foryou button:hover { background: var(--sunk); }
+.tapp .foryou button b { font-size: 14.5px; font-weight: 600; overflow-wrap: anywhere; }
+.tapp .foryou button span { font-size: 12.5px; color: var(--quiet); }
 .tapp .dsep { align-self: center; font-size: 12.5px; font-weight: 600; color: var(--ink-2); padding: 4px 12px; margin: 12px 0 4px; border-radius: 999px; background: var(--sunk); }
 .tapp .bub { align-self: flex-start; width: fit-content; max-width: min(520px, 84%); padding: 10px 15px 8px; border-radius: 18px 18px 18px 6px; background: var(--surface); border: 1px solid var(--line); font-size: 14.5px; line-height: 1.5; }
 .tapp .bub .by { font-size: 12.5px; font-weight: 700; color: var(--brand-text); margin-bottom: 2px; }
@@ -323,7 +322,6 @@
 .tapp textarea:focus, .tapp input:focus, .tapp select:focus { outline: none; border-color: var(--focus); box-shadow: 0 0 0 3px color-mix(in srgb, var(--focus) 22%, transparent); }
 .tapp .decline .row { display: flex; align-items: center; gap: 10px; margin-top: 10px; flex-wrap: wrap; }
 .tapp .decline .ask { margin: 0 0 10px; font-weight: 600; font-size: 14px; }
-.tapp .decline .ask span { display: block; font-weight: 400; font-size: 12.5px; color: var(--quiet); margin-top: 2px; }
 .tapp .decline .reasons { display: flex; flex-wrap: wrap; gap: 8px; }
 .tapp .decline .reasons .tb:not(.quiet) { border-radius: 999px; text-align: left; }
 .tapp .decline .keep { margin: 8px 0 0 -10px; }
@@ -335,13 +333,15 @@
 .tapp .composer .tb { min-height: 44px; }
 .tapp.narrow .thead { display: none; }
 .tapp.narrow .thread { grid-template-rows: 1fr auto; }
-.tapp.narrow .tbody { padding: 12px 14px; }
-.tapp.narrow .composer { padding: 12px 90px 12px 14px; }
+.tapp.narrow .tbody { padding: 12px 14px 80px; }
+.tapp.narrow .composer { padding: 12px 14px calc(12px + env(safe-area-inset-bottom, 0px)); }
+/* Lifted above the send box only while Messages is the open tab (hidden tabs keep their composer mounted). */
+.tapp.narrow.menu-lift .drop { bottom: calc(92px + env(safe-area-inset-bottom, 0px)); }
 .tapp .set { display: grid; grid-template-columns: 190px minmax(0, 1fr); gap: 44px; align-items: start; }
 .tapp .setnav { position: sticky; top: 0; display: flex; flex-direction: column; gap: 2px; }
 .tapp .setnav a { padding: 8px 12px; border-radius: 10px; color: var(--ink-2); text-decoration: none; font-size: 14px; font-weight: 600; }
 .tapp .setnav a:hover { background: var(--sunk); color: var(--ink); }
-.tapp .sets { display: flex; flex-direction: column; gap: 44px; max-width: 720px; }
+.tapp .sets { display: flex; flex-direction: column; gap: 44px; }
 .tapp .sets section h2 { font-family: var(--display); font-weight: 600; font-size: 22px; margin: 0 0 4px; font-variation-settings: "opsz" 48; }
 .tapp .sets section > p.sd { margin: 0 0 16px; color: var(--ink-2); font-size: 14.5px; }
 .tapp .tpanel { background: var(--surface); border: 1px solid var(--line); border-radius: 18px; }
@@ -351,18 +351,17 @@
 .tapp .theme .pv { height: 84px; border-radius: 10px; padding: 12px; display: flex; flex-direction: column; gap: 6px; justify-content: center; overflow: hidden; border: 1px solid var(--line); }
 .tapp .theme .pv i { display: block; height: 24px; border-radius: 7px; }
 .tapp .theme .pv i + i { height: 9px; width: 64%; }
-.tapp .pv.l { background: #eef1ee; }
-.tapp .pv.l i { background: #0e4a39; }
-.tapp .pv.l i + i { background: #aeb8b1; }
-.tapp .pv.d { background: #0b100e; }
-.tapp .pv.d i { background: #16513f; }
-.tapp .pv.d i + i { background: #3d4a45; }
-.tapp .pv.a { background: linear-gradient(90deg, #eef1ee 50%, #0b100e 50%); }
-.tapp .pv.a i { background: #0e4a39; }
-.tapp .pv.a i + i { background: #7b8a83; }
+.tapp .pv.l { background: var(--pv-light); }
+.tapp .pv.l i { background: var(--pv-light-brand); }
+.tapp .pv.l i + i { background: var(--pv-light-line); }
+.tapp .pv.d { background: var(--pv-dark); }
+.tapp .pv.d i { background: var(--pv-dark-brand); }
+.tapp .pv.d i + i { background: var(--pv-dark-line); }
+.tapp .pv.a { background: linear-gradient(90deg, var(--pv-light) 50%, var(--pv-dark) 50%); }
+.tapp .pv.a i { background: var(--pv-light-brand); }
+.tapp .pv.a i + i { background: var(--line-3); }
 .tapp .theme b { display: block; margin: 10px 4px 0; font-size: 14.5px; }
 .tapp .theme small { display: block; margin: 1px 4px 0; color: var(--quiet); font-size: 12.5px; line-height: 1.4; }
-.tapp .kept { margin: 10px 0 0; font-size: 13px; color: var(--quiet); }
 .tapp .rows > * { display: flex; align-items: center; gap: 16px; padding: 16px 20px; border-top: 1px solid var(--line); }
 .tapp .rows > *:first-child { border-top: 0; }
 .tapp .rows label { cursor: pointer; }
@@ -371,7 +370,7 @@
 .tapp .rows .tx small { display: block; color: var(--quiet); font-size: 13px; margin-top: 1px; }
 .tapp .rows select { width: auto; padding: 8px 12px; }
 .tapp .sw { appearance: none; flex: none; width: 46px; height: 28px; border-radius: 14px; background: var(--line-strong); position: relative; transition: background .2s; cursor: pointer; margin: 0; }
-.tapp .sw::after { content: ""; position: absolute; top: 3px; left: 3px; width: 22px; height: 22px; border-radius: 50%; background: #fff; box-shadow: 0 1px 3px rgba(0,0,0,.3); transition: transform .26s var(--snap); }
+.tapp .sw::after { content: ""; position: absolute; top: 3px; left: 3px; width: 22px; height: 22px; border-radius: 50%; background: var(--on-brand); box-shadow: var(--shadow-sm); transition: transform .26s var(--snap); }
 .tapp .sw:checked { background: var(--switch-on); }
 .tapp .sw:checked::after { transform: translateX(18px); }
 .tapp .sw:disabled { opacity: .6; cursor: not-allowed; }
@@ -383,7 +382,7 @@
 .tapp .pwmsg { font-size: 13.5px; margin: 0; color: var(--quiet); }
 .tapp .pwmsg.bad { color: var(--danger); font-weight: 600; }
 .tapp .card-id { display: grid; grid-template-columns: 148px 1fr; gap: 22px; padding: 20px; align-items: center; }
-.tapp .card-id svg { width: 148px; height: 148px; border-radius: 12px; background: #fff; padding: 10px; border: 1px solid var(--line); }
+.tapp .card-id svg { width: 148px; height: 148px; border-radius: 12px; background: var(--qr-ground); padding: 10px; border: 1px solid var(--line); }
 .tapp .card-id p { margin: 0 0 12px; color: var(--ink-2); font-size: 14px; }
 .tapp .card-id .acts { display: flex; gap: 8px; flex-wrap: wrap; }
 .tapp .confirm { margin-top: 12px; padding: 12px 14px; border-radius: 12px; background: var(--cover-soft); color: var(--cover); font-size: 13.5px; font-weight: 600; }
@@ -394,7 +393,7 @@
 .tapp .periods li.lunch { color: var(--ink-2); background: var(--sunk); }
 .tapp .signout { display: flex; justify-content: space-between; align-items: center; padding: 16px 20px; gap: 12px; color: var(--ink-2); font-size: 14px; }
 .tapp.narrow .set { grid-template-columns: 1fr; gap: 18px; }
-.tapp.narrow .setnav { position: static; flex-direction: row; overflow-x: auto; scrollbar-width: none; gap: 6px; }
+.tapp.narrow .setnav { position: static; flex-direction: row; flex-wrap: wrap; gap: 6px; }
 .tapp.narrow .setnav a { flex: none; background: var(--surface); border: 1px solid var(--line); border-radius: 999px; font-size: 13px; }
 .tapp.narrow .sets { gap: 34px; }
 .tapp.narrow .themes { gap: 8px; }
@@ -404,15 +403,270 @@
 .tapp.narrow .tkv dd { margin-bottom: 10px; }
 .tapp.narrow .card-id { grid-template-columns: 1fr; }
 @media (prefers-reduced-motion: reduce) {
+.tapp .ca-strip { animation: none; }
+.tapp .ca-life { display: none; }
 .tapp *, .tapp *::before, .tapp *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; }
 }
-/* Leave reuses the office's own form; inside the teacher frame it takes the teacher's colours. */
-.tapp .tleave { --bg: var(--ground); --bg-soft: var(--sunk); --surface-2: var(--sunk); --raised: var(--surface);
-  --line-2: var(--line-strong); --mute: var(--quiet);
-  --gold: var(--brand); --gold-bright: var(--brand-hover); --gold-dim: var(--brand-soft); --gold-line: var(--line-strong); --on-gold: var(--on-brand); }
 .tapp .tleave .page { height: auto; overflow: visible; padding: 0; background: none; }
 .tapp .card-blank { width: 148px; height: 148px; border-radius: 12px; border: 1.5px dashed var(--line-strong); display: grid; place-items: center; text-align: center; padding: 12px;
   background: repeating-linear-gradient(45deg, transparent 0 7px, color-mix(in srgb, var(--line) 55%, transparent) 7px 8px); }
 .tapp .card-blank span { font-size: 13px; font-weight: 600; color: var(--ink-2); background: var(--surface); padding: 4px 8px; border-radius: 8px; }
 
+/* Study material: share files, then keep them tidy. */
+.tapp .mat-share { padding: clamp(16px, 3vw, 24px); display: grid; gap: 18px; margin-bottom: 36px; }
+.tapp .mat-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr)); gap: 14px; }
+.tapp .mat-fields label { display: grid; gap: 6px; font-weight: 600; font-size: 13.5px; }
+.tapp .mat-fields label span { font-weight: 400; color: var(--ink-2); }
+.tapp .mat-pick { border: 0; margin: 0; padding: 0; min-width: 0; display: grid; gap: 8px; }
+.tapp .mat-pick legend { font-weight: 600; font-size: 13.5px; padding: 0; margin-bottom: 8px; }
+.tapp .mat-classes { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 200px), 1fr)); gap: 8px; }
+.tapp .mat-class { display: flex; align-items: flex-start; gap: 10px; padding: 10px 12px; border: 1px solid var(--line-strong); border-radius: 12px; background: var(--surface); cursor: pointer; min-height: 44px; }
+.tapp .mat-class:has(input:checked) { border-color: var(--brand); background: var(--brand-soft); }
+.tapp .mat-class:focus-within { outline: 2px solid var(--focus); outline-offset: 2px; }
+.tapp .mat-class input { margin-top: 0; flex: none; }
+.tapp .mat-class span { display: grid; gap: 2px; min-width: 0; }
+.tapp .mat-class b { font-size: 14px; }
+.tapp .mat-class small { font-size: 12.5px; color: var(--ink-2); overflow-wrap: anywhere; }
+.tapp .mat-class.all { width: fit-content; max-width: 100%; }
+.tapp .mat-go { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 16px; }
+.tapp .mat-go p { margin: 0; flex: 1 1 24ch; }
+.tapp .mat-list h2 { font-family: var(--display); font-size: 22px; font-weight: 600; margin: 0 0 14px; display: flex; align-items: baseline; gap: 10px; }
+.tapp .mat-n { font-family: inherit; font-size: 13px; font-weight: 700; padding: 1px 9px; border-radius: 999px; background: var(--brand-soft); color: var(--brand-text); }
+.tapp .mat-rows { list-style: none; margin: 0; padding: 0; }
+.tapp .mat-item { padding: clamp(14px, 2.5vw, 20px); display: grid; gap: 12px; }
+.tapp .mat-item + .mat-item { border-top: 1px solid var(--line); }
+.tapp .mat-main h3 { margin: 0; font-size: 16.5px; font-weight: 700; overflow-wrap: anywhere; }
+.tapp .mat-main p { margin: 4px 0 0; }
+.tapp .mat-meta, .tapp .mat-note { font-size: 13.5px; color: var(--ink-2); overflow-wrap: anywhere; }
+.tapp .mat-note { color: var(--ink); }
+.tapp .mat-for { font-size: 13.5px; font-weight: 600; color: var(--brand-text); }
+.tapp .mat-for span { font-weight: 400; color: var(--ink-2); margin-right: 4px; }
+.tapp .mat-btns { display: flex; flex-wrap: wrap; gap: 8px; }
+.tapp .mat-confirm { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 16px; }
+.tapp .mat-confirm p { margin: 0; font-weight: 600; flex: 1 1 24ch; }
+.tapp .mat-edit { display: grid; gap: 16px; }
+
+/* Homework and class notices (TeacherHomework.tsx); the form and rows reuse the material ones. */
+.tapp .mat-fields.one { grid-template-columns: 1fr; }
+.tapp .hw-form .seg { justify-self: start; }
+.tapp .mat-fields input[type=date] { width: 100%; max-width: 22ch; border: 1px solid var(--line-strong); border-radius: 12px; background: var(--surface); padding: 9px 12px; font-size: 14.5px; }
+.tapp .mat-fields input[type=date]:focus, .tapp .hw-other input:focus { outline: none; border-color: var(--focus); box-shadow: 0 0 0 3px color-mix(in srgb, var(--focus) 22%, transparent); }
+.tapp .hw-due { border: 0; margin: 0; padding: 0; min-width: 0; }
+.tapp .hw-due legend { font-weight: 600; font-size: 13.5px; padding: 0; margin-bottom: 8px; }
+.tapp .hw-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.tapp .hw-chip { display: grid; align-content: center; gap: 1px; text-align: left; min-height: 48px; padding: 7px 14px; border: 1px solid var(--line-strong); border-radius: 12px; background: var(--surface); cursor: pointer; }
+.tapp .hw-chip b { font-size: 14px; }
+.tapp .hw-chip small { font-size: 12px; color: var(--ink-2); }
+.tapp .hw-chip[aria-pressed="true"], .tapp .hw-chip.on { border-color: var(--brand); background: var(--brand-soft); }
+.tapp .hw-chip:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.tapp .hw-other input { border: 0; padding: 0; background: none; font-size: 14px; font-weight: 600; min-height: 0; }
+.tapp .hw-when { margin: 0 0 6px; font-size: 13px; color: var(--ink-2); }
+.tapp .hw-late { color: var(--danger); font-weight: 600; }
+.tapp .hw-waiting { margin-bottom: 10px; }
+.tapp .hw-tag { display: inline-block; margin-right: 4px; padding: 1px 10px; border-radius: 999px; background: var(--brand-soft); color: var(--brand-text); font-weight: 700; }
+.tapp .hw-details { white-space: pre-line; }
+.tapp .hw-sec + .hw-sec { margin-top: 32px; }
+.tapp .hw-past { list-style: none; margin: 0; padding: 0; }
+.tapp .hw-past li { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; padding: 8px 0; border-top: 1px solid var(--line); font-size: 13.5px; }
+.tapp .hw-past time { color: var(--ink-2); min-width: 12ch; font-variant-numeric: tabular-nums; }
+.tapp .hw-past span { flex: 1 1 26ch; min-width: 0; overflow-wrap: anywhere; color: var(--ink-2); }
+.tapp .hw-past span b { color: var(--ink); font-weight: 600; }
+.tapp .hw-past .err { flex-basis: 100%; margin: 0; }
+
 /* A line the system writes when a cover or leave changes: centred, quieter than a message. */
+
+/* ---- Student attendance (TeacherAttendance.tsx, Today card button) ---- */
+.tapp .c-att { align-self: flex-start; display: inline-flex; align-items: center; gap: 8px; margin-top: 14px; min-height: 40px; padding: 0 16px; border-radius: 999px; border: 1px solid var(--brand); background: var(--brand); color: var(--on-brand); font-weight: 600; font-size: 14px; transition: transform .12s, background .15s; }
+.tapp .c-att:hover { background: var(--brand-hover); }
+.tapp .c-att:active { transform: scale(.97); }
+.tapp .c-att.taken { background: var(--brand-soft); border-color: transparent; color: var(--brand-text); }
+.tapp .card.now .c-att { background: var(--on-brand); border-color: var(--on-brand); color: var(--brand); }
+.tapp .card.now .c-att.taken { background: color-mix(in srgb, var(--on-brand) 12%, transparent); border-color: color-mix(in srgb, var(--on-brand) 22%, transparent); color: var(--on-brand); }
+/* Not yet: the button stays in its place, switched off, with the time it opens. */
+.tapp .c-att.soon, .tapp .card.now .c-att.soon { background: transparent; border: 1px dashed var(--line); color: var(--mute); cursor: default; }
+.tapp .card.now .c-att.soon { color: var(--on-brand-2); border-color: color-mix(in srgb, var(--on-brand) 45%, transparent); }
+.tapp .c-att.soon:hover { background: transparent; }
+.tapp .c-att.soon:active { transform: none; }
+.tapp .c-att:focus-visible,.tapp .ca-row:focus-visible, .tapp .ca-filters select:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+
+.tapp .ca-day { margin: 0 0 26px; }
+.tapp .ca-day h3 { display: flex; align-items: baseline; gap: 10px; margin: 0 0 10px; font-family: var(--display); font-size: 19px; font-weight: 600; }
+.tapp .ca-day h3 small { font-family: var(--sans); font-size: 13px; font-weight: 500; color: var(--quiet); font-variant-numeric: tabular-nums; }
+.tapp .ca-rows { list-style: none; margin: 0; padding: 4px; }
+.tapp .ca-rows li + li { border-top: 1px solid var(--line); }
+.tapp .ca-row { width: 100%; display: flex; align-items: center; gap: 14px; padding: 12px 12px; border: 0; border-radius: 14px; background: none; color: var(--ink); text-align: left; transition: background .15s; }
+.tapp .ca-row:not(:disabled):hover { background: var(--sunk); }
+.tapp .ca-row:disabled { cursor: default; }
+.tapp .ca-per { flex: none; width: 40px; height: 40px; display: grid; place-items: center; border-radius: 12px; background: var(--brand-soft); color: var(--brand-text); font-weight: 700; font-size: 13.5px; font-variant-numeric: tabular-nums; }
+.tapp .ca-row:disabled .ca-per { background: var(--sunk); color: var(--quiet); }
+.tapp .ca-what { flex: 1; min-width: 0; }
+.tapp .ca-what b { display: block; font-size: 15px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tapp .ca-what small { display: block; color: var(--quiet); font-size: 13px; font-variant-numeric: tabular-nums; }
+.tapp .ca-count { flex: none; display: grid; justify-items: end; gap: 5px; }
+.tapp .ca-count b { font-family: var(--display); font-size: 20px; font-weight: 600; line-height: 1; font-variant-numeric: tabular-nums; }
+.tapp .ca-count b span, .tapp .ca-tally b span { color: var(--quiet); font-weight: 500; }
+.tapp .ca-count i, .tapp .ca-tally i { display: block; width: 64px; height: 4px; border-radius: 2px; background: var(--line); position: relative; overflow: hidden; }
+.tapp .ca-count i::after, .tapp .ca-tally i::after { content: ""; position: absolute; inset: 0; background: var(--live); transform-origin: 0 50%; transform: scaleX(var(--p, 0)); transition: transform .5s var(--ease-out); }
+.tapp .ca-not { flex: none; font-size: 13px; font-weight: 600; color: var(--cover); }
+.tapp .ca-not.gone { color: var(--quiet); font-weight: 500; }
+.tapp .ca-go { flex: none; color: var(--quiet); display: grid; }
+/* A phone row: the subject gets the full width (two lines if needed); whether it is taken sits under it. */
+.tapp.narrow .ca-row { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; column-gap: 12px; row-gap: 6px; align-items: center; }
+.tapp.narrow .ca-per { grid-row: 1 / span 2; align-self: start; }
+.tapp.narrow .ca-what, .tapp.narrow .ca-not, .tapp.narrow .ca-count { grid-column: 2; }
+.tapp.narrow .ca-what b { white-space: normal; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; line-height: 1.3; }
+.tapp.narrow .ca-count { display: flex; align-items: center; gap: 10px; justify-items: start; }
+.tapp.narrow .ca-count b { font-size: 16px; }
+.tapp.narrow .ca-go { grid-column: 3; grid-row: 1 / span 2; }
+
+.tapp .ca-back { margin: -6px 0 14px -10px; }
+.tapp .ca-head { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 14px 28px; margin-bottom: 22px; }
+.tapp .ca-head .pt { margin: 0; }
+.tapp .ca-class { margin: 6px 0 0; color: var(--ink-2); font-variant-numeric: tabular-nums; }
+.tapp .ca-class b { color: var(--ink); }
+.tapp .ca-tally { display: grid; grid-template-columns: auto auto; align-items: baseline; gap: 2px 8px; }
+.tapp .ca-tally b { font-family: var(--display); font-size: clamp(34px, 6vw, 44px); line-height: 1; font-weight: 600; font-variant-numeric: tabular-nums; letter-spacing: -.02em; }
+.tapp .ca-tally small { color: var(--quiet); font-size: 14px; font-weight: 600; }
+.tapp .ca-tally i { grid-column: 1 / -1; width: 100%; min-width: 140px; margin-top: 8px; height: 5px; }
+
+.tapp .ca-acts { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 20px; }
+.tapp .ca-scan { display: grid; grid-template-columns: minmax(0, 440px); justify-content: center; margin-bottom: 22px; padding: 14px; }
+.tapp.narrow .ca-scan { grid-template-columns: 1fr; gap: 12px; margin-bottom: 14px; padding: 10px; }
+/* On a phone the camera leaves room for the list to show below it. */
+.tapp.narrow .ca-cam { aspect-ratio: auto; height: min(86vw, 44svh); }
+.tapp .ca-cam { position: relative; aspect-ratio: 1; border-radius: 18px; overflow: hidden; background: var(--cam-ground); box-shadow: var(--shadow); }
+.tapp .ca-cam video { width: 100%; height: 100%; object-fit: cover; display: block; }
+.tapp .ca-frame { position: absolute; inset: 20%; border-radius: 16px; box-shadow: 0 0 0 999px color-mix(in srgb, var(--cam-ground) 38%, transparent); border: 2px solid color-mix(in srgb, var(--over-cam-ink) 85%, transparent); }
+/* `.tapp button { color: inherit }` would paint the switch icon dark on the dark circle. */
+.tapp .cam-switch-over { color: var(--over-cam-ink); }
+.tapp .ca-idle { position: absolute; inset: 0; display: grid; place-items: center; padding: 24px; text-align: center; color: color-mix(in srgb, var(--over-cam-ink) 80%, transparent); font-size: 14px; }
+.tapp .ca-cam.f-ok .ca-frame { border-color: var(--live-on-brand); animation: ca-hit .7s var(--ease-out); }
+.tapp .ca-cam.f-bad .ca-frame { border-color: var(--cam-bad); }
+.tapp .ca-cam.f-same .ca-frame { border-color: var(--cam-same); }
+@keyframes ca-hit { from { transform: scale(1.06); } to { transform: none; } }
+.tapp .ca-flash { margin: 0; display: grid; grid-template-columns: auto 1fr; column-gap: 10px; align-items: center; padding: 14px 16px; border-radius: 14px; background: var(--sunk); width: 100%; animation: t-rise .35s var(--ease-out); }
+.tapp .ca-flash b { grid-column: 2; font-family: var(--display); font-size: 21px; font-weight: 600; line-height: 1.2; }
+.tapp .ca-flash > :first-child:not(b):not(span) { grid-row: 1 / span 2; }
+.tapp .ca-flash span { grid-column: 2; color: var(--ink-2); font-size: 14px; font-variant-numeric: tabular-nums; }
+.tapp .ca-flash.t-ok { background: var(--brand-soft); }
+.tapp .ca-flash.t-ok svg { color: var(--live); }
+.tapp .ca-flash.t-same { background: var(--cover-soft); }
+.tapp .ca-flash.t-bad { background: color-mix(in oklab, var(--danger) 12%, var(--surface)); }
+.tapp .ca-flash.t-bad b { color: var(--danger); }
+.tapp .ca-scan { background: var(--surface); border: 1px solid var(--line); border-radius: 18px; }
+
+.tapp .ca-listtop { scroll-margin-top: 12px; }
+.tapp .ca-jump { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 14px; width: 100%; margin: -8px 0 20px; padding: 12px 16px; border-radius: 14px; border: 1px solid var(--line); background: var(--surface); color: var(--ink-2); font: inherit; font-size: 14px; font-variant-numeric: tabular-nums; cursor: pointer; transition: background .15s; }
+.tapp .ca-jump b { color: var(--ink); font-weight: 700; }
+/* On a phone the bar sits where the round menu button is: keep "See the list" clear of it. */
+.tapp.narrow .ca-jump { padding-right: 18px; }
+.tapp .ca-jump:hover { background: var(--sunk); }
+.tapp .ca-jump:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.tapp .ca-jump-go { display: inline-flex; align-items: center; gap: 6px; color: var(--brand-text); font-weight: 600; }
+.tapp .ca-find { display: block; width: 100%; margin-bottom: 18px; min-height: 40px; padding: 0 14px; border-radius: 10px; border: 1px solid var(--line-strong); background: var(--surface); color: var(--ink); font: inherit; }
+.tapp .ca-find::placeholder { color: var(--quiet); }
+.tapp .ca-find:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
+.tapp .ca-list { list-style: none; margin: 0; padding: 0 4px; }
+.tapp .ca-list li { display: flex; align-items: center; gap: 14px; padding: 11px 12px; }
+.tapp .ca-list li + li { border-top: 1px solid var(--line); }
+.tapp .ca-thumb { flex: none; width: 40px; height: 48px; border-radius: 10px; overflow: hidden; display: grid; place-items: center; background: var(--sunk); color: var(--quiet); font-size: 13px; font-weight: 600; letter-spacing: .02em; }
+.tapp .ca-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.tapp .ca-list li.in .ca-thumb { box-shadow: 0 0 0 2px var(--live); }
+.tapp .ca-who { flex: 1; min-width: 0; }
+.tapp .ca-who b { display: block; font-weight: 600; font-size: 15px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tapp .ca-who .ca-tel { display: inline-block; margin-left: 8px; font-size: 13px; font-variant-numeric: tabular-nums; color: inherit; text-decoration: underline; padding-block: 6px; }
+.tapp .ca-who small { color: var(--quiet); font-size: 13px; font-variant-numeric: tabular-nums; }
+.tapp .ca-mark { flex: none; display: inline-flex; align-items: center; gap: 10px; cursor: pointer; }
+.tapp .ca-mark span { min-width: 54px; text-align: right; font-size: 13.5px; font-weight: 600; color: var(--quiet); }
+.tapp .ca-list li.in .ca-mark span { color: var(--live); }
+.tapp .ca-foot { margin: 14px 0 0; color: var(--quiet); font-size: 13.5px; }
+.tapp .ca-flash:not(:has(svg)) { column-gap: 0; }
+.tapp .ca-flash:not(:has(svg)) > * { grid-column: 1 / -1; }
+
+/* Attendance tab: classes open for marking, then past registers */
+.tapp .ca-block + .ca-block { margin-top: 38px; }
+.tapp .ca-h { margin: 0 0 14px; font-size: 12.5px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--ink-2); }
+.tapp .ca-none { margin: 0 0 18px; color: var(--quiet); font-size: 14px; }
+/* Heading, then the filters in a row as wide as the lists they filter (.ca-day), never off at the far edge. */
+.tapp .ca-reg-head { display: grid; gap: 12px; margin-bottom: 18px; }
+.tapp .ca-reg-head .ca-h { margin: 0; }
+.tapp .ca-filters { display: flex; flex-wrap: wrap; gap: 10px; }
+.tapp .ca-filters label { display: grid; gap: 4px; flex: 1 1 140px; min-width: 0; }
+/* Class names are long ("BCA 3rd sem · D (AI/ML)"): the class list gets the room. */
+.tapp .ca-filters label:last-child { flex: 2 1 220px; }
+.tapp .ca-filters label > span { font-size: 12px; font-weight: 600; color: var(--quiet); }
+.tapp .ca-filters select { width: 100%; min-width: 0; min-height: 40px; padding: 8px 12px; }
+.tapp .ca-end { display: grid; justify-items: start; gap: 10px; }
+.tapp .ca-end .err { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 0; }
+.tapp .ca-sentinel { display: block; height: 1px; }
+
+/* One register: present, then absent */
+.tapp .ca-closed { display: flex; align-items: center; gap: 10px; margin: 0 0 18px; padding: 12px 14px; border-radius: 12px; background: var(--sunk); color: var(--ink-2); font-size: 14px; }
+.tapp .ca-closed svg { flex: none; color: var(--quiet); }
+.tapp .ca-group + .ca-group { margin-top: 26px; }
+.tapp .ca-gh { display: flex; align-items: baseline; gap: 10px; margin: 0 0 10px; font-family: var(--display); font-size: 20px; font-weight: 600; }
+.tapp .ca-gh span { font-family: var(--sans); font-size: 14px; font-weight: 700; font-variant-numeric: tabular-nums; padding: 1px 9px; border-radius: 999px; background: var(--sunk); color: var(--ink-2); }
+.tapp .ca-gh.in span { background: var(--brand-soft); color: var(--brand-text); }
+.tapp .ca-gh.out span { background: color-mix(in oklab, var(--danger) 12%, var(--surface)); color: var(--danger); }
+.tapp .ca-mark.off { cursor: not-allowed; }
+.tapp .ca-mark.off .sw { opacity: .5; }
+
+/* The last scan, at the bottom of the screen: photo, full name, father's name */
+.tapp .ca-strip-wrap { position: absolute; z-index: 25; left: 50%; bottom: calc(24px + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); width: min(560px, calc(100% - 32px)); pointer-events: none; }
+.tapp.narrow .ca-strip-wrap { bottom: 24px; }
+.tapp .ca-strip { position: relative; overflow: hidden; display: flex; align-items: center; gap: 16px; padding: 14px 18px 16px 14px; border-radius: 20px; background: var(--ink); color: var(--ground); box-shadow: var(--shadow-lift); animation: ca-in .38s var(--snap); }
+.tapp .ca-strip::before { content: ""; position: absolute; inset: 0 auto 0 0; width: 5px; background: var(--live-on-brand); }
+.tapp .ca-strip.t-same::before { background: var(--cam-same); }
+.tapp .ca-strip.t-bad::before { background: var(--cam-bad); }
+.tapp .ca-face { flex: none; width: clamp(64px, 18vw, 84px); aspect-ratio: 4 / 5; border-radius: 14px; overflow: hidden; display: grid; place-items: center; background: color-mix(in oklab, var(--ground) 14%, var(--ink)); color: var(--ground); font-family: var(--display); font-size: 26px; font-weight: 600; }
+.tapp .ca-face img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.tapp .ca-face.bad { aspect-ratio: 1; width: 48px; border-radius: 50%; background: var(--cam-bad); color: var(--cam-bad-ink); font-family: var(--sans); font-size: 24px; font-weight: 800; }
+.tapp .ca-strip-text { flex: 1; min-width: 0; display: grid; gap: 2px; }
+.tapp .ca-strip-text b { font-family: var(--display); font-size: clamp(20px, 5vw, 25px); font-weight: 600; line-height: 1.15; overflow-wrap: anywhere; }
+.tapp .ca-father { font-size: 15px; font-weight: 600; color: color-mix(in oklab, var(--ground) 86%, var(--ink)); overflow-wrap: anywhere; }
+.tapp .ca-strip-text small { display: inline-flex; align-items: center; gap: 6px; margin-top: 2px; font-size: 13.5px; color: color-mix(in oklab, var(--ground) 70%, var(--ink)); font-variant-numeric: tabular-nums; }
+.tapp .ca-strip-text small svg { color: var(--live-on-brand); }
+.tapp .ca-life { position: absolute; left: 0; right: 0; bottom: 0; height: 3px; background: color-mix(in oklab, var(--ground) 40%, transparent); transform-origin: 0 50%; animation: ca-life var(--life, 5s) linear forwards; }
+@keyframes ca-in { from { opacity: 0; transform: translateY(16px) scale(.98); } }
+.tapp .ca-strip.out { animation: ca-out .24s var(--ease-out) forwards; }
+@keyframes ca-out { to { opacity: 0; transform: translateY(12px) scale(.98); } }
+@keyframes ca-life { from { transform: scaleX(1); } to { transform: scaleX(0); } }
+
+/* Doubts: students' questions, apart from the chat with the office. */
+.tapp .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.tapp .td-inbox { display: flex; flex-direction: column; gap: 28px; }
+.tapp .td-h { display: flex; align-items: baseline; gap: 10px; margin: 0 0 8px; font-family: var(--display); font-size: 20px; font-weight: 600; }
+.tapp .td-unread { font-family: var(--sans); font-size: 12.5px; font-weight: 600; color: var(--brand-text); background: var(--brand-soft); padding: 2px 10px; border-radius: 999px; }
+.tapp .td-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.tapp .td-row { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 12px; align-items: start; width: 100%; text-align: left; padding: 12px 14px; border: 1px solid var(--line); border-radius: 14px; background: var(--surface); min-height: 56px; }
+.tapp .td-row:hover { border-color: var(--line-strong); }
+.tapp .td-row:focus-visible, .tapp .td-compose textarea:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.tapp .td-face { display: inline-grid; place-items: center; width: 40px; height: 40px; border-radius: 50%; object-fit: cover; background: var(--brand-soft); color: var(--brand-text); font-weight: 600; font-size: 14px; flex: none; }
+.tapp .td-main { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.tapp .td-name { font-weight: 600; display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 8px; }
+.tapp .td-roll { font-weight: 400; color: var(--quiet); font-size: 13px; }
+.tapp .td-dot { display: inline-block; width: 8px; height: 8px; align-self: center; border-radius: 50%; background: var(--live); }
+.tapp .td-line { color: var(--ink-2); font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tapp .td-whole { color: var(--ink); font-size: 14.5px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.tapp .td-state { font-size: 12.5px; color: var(--quiet); }
+.tapp .td-time { font-size: 12.5px; color: var(--quiet); white-space: nowrap; }
+.tapp .td-thread { display: flex; flex-direction: column; gap: 14px; }
+.tapp .td-head { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
+.tapp .td-head b { display: block; }
+.tapp .td-sub { display: block; font-size: 13px; color: var(--quiet); }
+.tapp .td-acts { display: flex; gap: 8px; margin-left: auto; flex-wrap: wrap; }
+.tapp .td-msgs { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
+.tapp .td-msgs li { max-width: 80%; padding: 10px 14px; border-radius: 14px; background: var(--sunk); }
+.tapp .td-msgs li.mine { align-self: flex-end; background: var(--brand-soft); }
+.tapp .td-msgs p { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.tapp .td-msgs time { display: block; margin-top: 4px; font-size: 12px; color: var(--quiet); }
+.tapp .td-compose { display: flex; gap: 10px; align-items: flex-end; }
+.tapp .td-compose textarea { resize: none; min-height: 44px; }
+.tapp .td-compose .tb { min-height: 44px; }
+@media screen and (max-width: 520px) { .tapp .td-msgs li { max-width: 92%; } .tapp .td-acts { margin-left: 0; } }
+@media (prefers-reduced-motion: reduce) { .tapp .td-row { transition: none; } }
+
+/* Phone app: the small freshness line under "Your account" (native/ChangesRow.tsx). */
+.tapp .changes-row { margin-top: 12px; display: grid; gap: 8px; justify-items: start; }
+.tapp .changes-row p.sd { margin: 0; font-size: 13.5px; }
+.tapp .changes-row ul { margin: 0; padding-left: 18px; display: grid; gap: 4px; }

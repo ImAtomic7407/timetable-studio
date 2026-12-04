@@ -4,6 +4,7 @@ import { Icon } from "../../ui/Icon";
 import { useStore } from "../../store/store";
 import { coverApi, type CoverDay, type CoverItem, type CoverSuggestion, type CoverWeights } from "./coverApi";
 import { useLive } from "../../data/api/live";
+import { Person } from "../../shell/Person";
 
 /** How often the page asks the server again while it is open. */
 const REFRESH_MS = 60_000;
@@ -52,10 +53,7 @@ export function SubstitutionsPage() {
     return (
       <div className="page scroll">
         <h1>Substitutions</h1>
-        <p className="lede">
-          Cover is arranged on the server from the day's attendance. This copy of the app is running on its own
-          sample data — sign in against the server to arrange cover.
-        </p>
+        <p className="lede">Sign in on the college server to see this.</p>
       </div>
     );
   }
@@ -243,13 +241,13 @@ function CoverCard({ item, busy, onAssign, onTakeBack }: {
           <span>{item.subjectName}{item.roomName ? ` · ${item.roomName}` : ""}</span>
         </div>
         <div className="cov-absent">
-          <span>{item.teacherName}</span>
+          <span><Person kind="teacher" id={item.teacherKey}>{item.teacherName}</Person></span>
           <span className="att-status uncovered">{item.reason === "on_leave" ? "On leave" : "Not in yet"}</span>
         </div>
         {item.cover ? (
           <div className="cov-by">
             <span className="cov-by-label">Covered by</span>
-            <strong>{item.cover.teacherName}</strong>
+            <strong><Person kind="teacher" id={item.cover.teacherKey}>{item.cover.teacherName}</Person></strong>
             <div className="cov-by-tools">
               <button className="btn ghost sm" onClick={() => setChanging((c) => !c)}>{changing ? "Keep" : "Change"}</button>
               <button className="btn ghost sm" disabled={busy === item.cover.id} onClick={() => onTakeBack(item.cover!.id)}>

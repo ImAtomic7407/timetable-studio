@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useStore } from "../../store/store";
 import { cellKey, slotExists, type Day, type Period } from "../../domain/types";
+import { printPage } from "../../native/files";
 
 export function ReportsPage() {
   const { snap, maps, activeTimetable } = useStore();
@@ -58,7 +59,7 @@ export function ReportsPage() {
             ))}
           </select></label>
         <div className="field"><span>&nbsp;</span>
-          <button className="btn primary" onClick={() => window.print()}>Print</button></div>
+          <button className="btn primary" onClick={() => void printPage()}>Print</button></div>
       </div>
 
       <div className="section-head"><h2>{title}</h2></div>

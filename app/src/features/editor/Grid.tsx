@@ -1,6 +1,7 @@
 import { useMemo } from "react";
 import { useStore } from "../../store/store";
-import { cellKey, slotExists, type Cell, type CellKey, type Day, type Period } from "../../domain/types";
+import { cellKey, parseCellKey, slotExists, type Cell, type CellKey, type Day, type Period } from "../../domain/types";
+import { CellCard, useCellCard, useWeekLive } from "./CellCard";
 
 const SHORT: Record<Day, string> = {
   Monday: "Mon", Tuesday: "Tue", Wednesday: "Wed",
@@ -10,8 +11,11 @@ const SHORT: Record<Day, string> = {
 export function Grid() {
   const {
     snap, maps, activeTimetable, viewMode, focusSectionId, focusTeacherId,
-    selection, setSelection, overlays, highlight, violationsByCell, zoom,
+    selection, setSelection, overlays, highlight, violationsByCell, zoom, serverKeys,
   } = useStore();
+  // How each class went this week, on the published timetable, for those who may read attendance records.
+  const week = useWeekLive(!!serverKeys?.includes("attendance.records") && activeTimetable?.status === "published");
+  const card = useCellCard();
 
   const style = useMemo(() => ({
     "--colw": `${74 + zoom * 0.9}px`,
@@ -20,6 +24,7 @@ export function Grid() {
   } as React.CSSProperties), [zoom]);
 
   if (!snap || !activeTimetable) return null;
+  const cardEl = card.open && <CellCard at={card.open} week={week} onClose={card.close} hold={card.cardProps} />;
 
   // Days, periods and times belong to the timetable, so a longer or shorter day needs no code change.
   const grid = activeTimetable.config.grid;
@@ -46,6 +51,8 @@ export function Grid() {
     const c = activeTimetable.cells[key];
     const subject = c?.subjectId ? maps.subjects.get(c.subjectId) : undefined;
     const vs = violationsByCell.get(key) ?? [];
+    const at = parseCellKey(key);
+    const cover = c?.subjectId ? week?.(at.sectionId, at.day, at.period)?.cover : undefined;
     const cls = [
       "cell",
       dayEnd ? "day-end" : "",
@@ -54,7 +61,9 @@ export function Grid() {
       c?.locked ? "locked" : "",
       selection.includes(key) ? "sel" : "",
       vs.some((v) => v.severity === "hard") ? "bad" : vs.length ? "warn" : "",
+      vs.some((v) => v.special) ? "special" : "",
       dimming && matches(c) ? "hit" : "",
+      cover ? "covered" : "",
     ].filter(Boolean).join(" ");
 
     const code = subject?.code ?? "";
@@ -65,7 +74,8 @@ export function Grid() {
       <div
         key={key}
         className={cls}
-        title={subject ? `${subject.name}${who ? ` · ${who}` : ""}${where ? ` · ${where}` : ""}` : "Free"}
+        aria-label={subject ? `${subject.name}${who ? `, ${who}` : ""}${where ? `, ${where}` : ""}${cover ? `, covered by ${cover.coverName}` : ""}` : "Free"}
+        {...card.cellProps(key)}
         onClick={(e) =>
           setSelection(e.shiftKey ? (selection.includes(key) ? selection.filter((k) => k !== key) : [...selection, key]) : [key])
         }
@@ -75,6 +85,7 @@ export function Grid() {
             <span className="code">{code}</span>
             <span className="who">{who || "unassigned"}</span>
             <span className="where">{where}</span>
+            {cover && <span className="cover-tag" title={`${cover.coverName} for ${cover.absentName}`}>Cover</span>}
           </>
         ) : (
           <span className="code">FREE</span>
@@ -91,6 +102,7 @@ export function Grid() {
   // ------------------------------------------------------------ wall view
   if (viewMode === "wall") {
     return (
+      <>
       <div className={classes} style={{ ...style, gridTemplateColumns: `var(--lblw) repeat(${days.length * periods.length}, var(--colw))`,
                  gridTemplateRows: `26px 26px repeat(${snap.sections.length}, var(--rowh))` }}>
         <div className="hd corner">Section</div>
@@ -113,6 +125,8 @@ export function Grid() {
           </Row>
         ))}
       </div>
+      {cardEl}
+      </>
     );
   }
 
@@ -124,6 +138,7 @@ export function Grid() {
     const sid = focusSectionId ?? snap.sections[0]?.id;
     const section = maps.sections.get(sid);
     return (
+      <>
       <div className={classes} style={{ ...style, "--colw": "230px", "--rowh": "88px", "--lblw": "160px", ...byPeriod } as React.CSSProperties}>
         <div className="hd corner">Period</div>
         {days.map((d) => <div key={d} className="hd day">{d}</div>)}
@@ -142,6 +157,8 @@ export function Grid() {
           </Row>
         ))}
       </div>
+      {cardEl}
+      </>
     );
   }
 

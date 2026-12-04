@@ -1,0 +1,16 @@
+{
+  "name": "face-lab",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Temporary browser page to register faces and test how well they are told apart. Nothing leaves the browser.",
+  "type": "module",
+  "scripts": {
+    "models": "./fetch-models.sh",
+    "start": "node server.mjs",
+    "test": "node --test test/lab.test.mjs"
+  },
+  "dependencies": {
+    "@mediapipe/tasks-vision": "^0.10.21",
+    "onnxruntime-web": "^1.30.0"
+  }
+}

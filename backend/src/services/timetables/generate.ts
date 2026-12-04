@@ -3,6 +3,7 @@ import {
   buildSolverInput,
   applySolverOutput,
   applyFixedBlocks,
+  activeConfig,
   evaluate,
   type Timetable,
   type GenerationSummary,
@@ -10,6 +11,8 @@ import {
 import { mapDbToTimetable } from "./repository";
 import { runSolverProcess } from "./solverProcess";
 import { ConflictError, NotFoundError, ServiceError } from "../errors.js";
+import { recordSnaps, snapOf } from "../history.js";
+import { assertCanEdit, assertMayEdit } from "./editRights.js";
 
 /** The solver always searches for the best week and stops once it has proved it, or at this limit. */
 export const MAX_GENERATE_SECONDS = 180;
@@ -28,6 +31,7 @@ export async function generateTimetable(
   user: { id: string; name: string },
   opts: { timeLimitSeconds?: number; seed?: number } = {}
 ): Promise<{ timetable: Timetable; run: any }> {
+  await assertCanEdit(prisma, timetableId, user.id);
   const timeLimit = Math.min(opts.timeLimitSeconds ?? MAX_GENERATE_SECONDS, MAX_GENERATE_SECONDS);
   const timeoutMs = Number(process.env.SOLVER_TIMEOUT_MS) || (timeLimit + SOLVER_GRACE_SECONDS) * 1000;
 
@@ -103,20 +107,21 @@ export async function generateTimetable(
   let hardRulesBroken = solverOutput.hardRulesBroken;
 
   if (isSuccess) {
+    const live = activeConfig(currentTimetable.config);
     newCells = applyFixedBlocks(
-      currentTimetable.config,
-      applySolverOutput(currentTimetable.cells, solverOutput, currentTimetable.config)
+      live,
+      applySolverOutput(currentTimetable.cells, solverOutput, live)
     );
     const violations = evaluate({
       cells: newCells,
-      sections: currentTimetable.config.sections,
-      subjects: Object.fromEntries(currentTimetable.config.subjects.map((s) => [s.id, s])),
-      teachers: Object.fromEntries(currentTimetable.config.teachers.map((t) => [t.id, t])),
-      batchSubjects: currentTimetable.config.batchSubjects,
-      sharedRoomIds: new Set(currentTimetable.config.rooms.filter((r) => r.shared).map((r) => r.id)),
-      labRoomIds: new Set(currentTimetable.config.rooms.filter((r) => r.kind === "lab").map((r) => r.id)),
-      rules: Object.fromEntries(currentTimetable.config.rules.map((r) => [r.id, r])),
-      grid: currentTimetable.config.grid,
+      sections: live.sections,
+      subjects: Object.fromEntries(live.subjects.map((s) => [s.id, s])),
+      teachers: Object.fromEntries(live.teachers.map((t) => [t.id, t])),
+      batchSubjects: live.batchSubjects,
+      sharedRoomIds: new Set(live.rooms.filter((r) => r.shared).map((r) => r.id)),
+      labRoomIds: new Set(live.rooms.filter((r) => r.kind === "lab").map((r) => r.id)),
+      rules: Object.fromEntries(live.rules.map((r) => [r.id, r])),
+      grid: live.grid,
     });
     hardRulesBroken = violations.filter((v) => v.weight >= 100).length;
   }
@@ -143,26 +148,26 @@ export async function generateTimetable(
     },
   });
 
-  // Update Timetable if succeeded
-  let updatedDbRow = dbRow;
-  if (isSuccess) {
-    updatedDbRow = await prisma.timetable.update({
+  // The week is saved under the row's lock and kept in the history (the solver ran
+  // outside any transaction, so the row is read again here).
+  const updatedDbRow = await prisma.$transaction(async (tx) => {
+    await tx.$queryRaw`SELECT 1 FROM "Timetable" WHERE id = ${timetableId} FOR UPDATE`;
+    const before = await tx.timetable.findUnique({ where: { id: timetableId } });
+    if (!before) throw new NotFoundError("Timetable", timetableId);
+    await assertMayEdit(tx, before, user.id);
+    const after = await tx.timetable.update({
       where: { id: timetableId },
-      data: {
-        cells: newCells as any,
-        lastGeneration: genSummary as any,
-        version: { increment: 1 },
-      },
+      // A run that found nothing keeps the week and only notes what happened.
+      data: isSuccess
+        ? { cells: newCells as any, lastGeneration: genSummary as any, version: { increment: 1 } }
+        : { lastGeneration: genSummary as any },
     });
-  } else {
-    // Keep cells, update lastGeneration record only
-    updatedDbRow = await prisma.timetable.update({
-      where: { id: timetableId },
-      data: {
-        lastGeneration: genSummary as any,
-      },
-    });
-  }
+    if (isSuccess) {
+      await recordSnaps(tx, { actorId: user.id, area: "timetables", action: "generate", summary: `Generated the week of ${before.name}`, targetId: timetableId },
+        snapOf("Timetable", [before]), snapOf("Timetable", [after]));
+    }
+    return after;
+  }, { timeout: 20_000 });
 
   return {
     timetable: mapDbToTimetable(updatedDbRow),

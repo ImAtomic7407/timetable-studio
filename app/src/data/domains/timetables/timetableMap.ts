@@ -1,4 +1,4 @@
-import type { Timetable, TimetableConfig, TimetableStatus } from "../../../domain/types";
+import type { Timetable, TimetableAccess, TimetableConfig, TimetableStatus } from "../../../domain/types";
 
 const STATUSES: readonly TimetableStatus[] = ["draft", "finalized", "published", "archived"];
 
@@ -45,5 +45,17 @@ export function toAppTimetable(v: unknown): Timetable {
     cells: v.cells as Timetable["cells"],
     config: v.config,
     lastGeneration: isRecord(v.lastGeneration) ? (v.lastGeneration as Timetable["lastGeneration"]) : null,
+    access: toAccess(v.access),
   };
+}
+
+/** Who may change it. Anything unreadable counts as "you may not": the server refuses the write anyway. */
+export function toAccess(v: unknown): TimetableAccess | undefined {
+  if (v === undefined) return undefined;
+  if (!isRecord(v)) return { canEdit: false, canChoose: false, editAccess: "LISTED", editors: [] };
+  const editors = Array.isArray(v.editors)
+    ? v.editors.filter((e): e is { id: string; name: string } => isRecord(e) && typeof e.id === "string" && typeof e.name === "string")
+      .map((e) => ({ id: e.id, name: e.name }))
+    : [];
+  return { canEdit: v.canEdit === true, canChoose: v.canChoose === true, editAccess: v.editAccess === "OPEN" ? "OPEN" : "LISTED", editors };
 }

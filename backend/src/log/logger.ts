@@ -105,7 +105,16 @@ export function setRequestUser(u: { id: string; username: string; role?: string 
  * Keys whose values are never written anywhere: passwords, session tokens, card
  * secrets and every stored hash of one. Matched anywhere in the key, any case.
  */
-const SECRET_KEY = /pass(word)?|token|secret|hash|authorization|cookie|payload|cardcode/i;
+const SECRET_KEY = /pass(word)?|token|secret|hash|authorization|cookie|payload|cardcode|publickey|signature|nonce|mark-?key|^templates$/i;
+/**
+ * Personal details, hidden the same way: a student's or teacher's phone numbers,
+ * email, address and blood group, parents' names, a photo, a leave reason or any note, a file's caption, a message's text,
+ * the answers to the college's own student fields, the before and after copies kept by the change
+ * history, and a search typed in (it may be a phone number). The log is for finding faults, not for
+ * reading people.
+ */
+const PERSONAL_KEY = /date-?of-?birth|birth-?date|phone|e-?mail|^address$|bloodgroup|fathername|mothername|^photo$|^bytes$|reason|note$|caption|^body$|^text$|^fields$|^values$|^q$|^search$|^before$|^after$/i;
+const isHidden = (key: string) => SECRET_KEY.test(key) || PERSONAL_KEY.test(key);
 export const HIDDEN = "[hidden]";
 
 const MAX_STRING = 400;
@@ -170,7 +179,7 @@ export function shape(value: unknown, depth = 0, seen = new WeakSet<object>()): 
   const keys = Object.keys(obj);
   for (const key of keys.slice(0, MAX_KEYS)) {
     const v = (obj as Record<string, unknown>)[key];
-    out[key] = SECRET_KEY.test(key) && v !== null && v !== undefined && typeof v !== "boolean" ? HIDDEN : shape(v, depth + 1, seen);
+    out[key] = isHidden(key) && v !== null && v !== undefined && typeof v !== "boolean" ? HIDDEN : shape(v, depth + 1, seen);
   }
   if (keys.length > MAX_KEYS) out["…"] = `${keys.length - MAX_KEYS} more keys`;
   return out;

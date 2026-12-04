@@ -1,8 +1,9 @@
-import type { CoverAssignment } from "@prisma/client";
+import { Prisma, type CoverAssignment } from "@prisma/client";
 import { DEFAULT_COVER_WEIGHTS, parseCellKey, rankCover, type CoverCandidate, type CoverWeights } from "@core";
 import { prisma } from "../db/client.js";
 import { recordAudit } from "./audit.js";
 import { ConflictError, NotFoundError, ValidationError } from "./errors.js";
+import { teacherIdFor } from "./teacherKeys.js";
 import { dayView, localDate, publishedTimetable, type AttendanceDayView, type AttendanceTeacher, type NeedsCover } from "./attendance.js";
 import { accountsOf, shortDate } from "./leave.js";
 import { noteInThread, notify } from "./notifications.js";
@@ -146,8 +147,22 @@ async function startedPeriods(date: string, now: Date): Promise<Set<number>> {
 
 export type ReleaseReason = "arrived" | "taken_back" | "replaced" | "declined" | "away";
 
+/** Someone else changed the same cover at the same moment. */
+const STALE_COVER = "Someone else changed this cover at the same moment — reload and try again";
+
+/** Mark a live cover released; false if it was already released (by someone else). */
+async function markReleased(db: Prisma.TransactionClient, id: string, reason: ReleaseReason): Promise<boolean> {
+  const r = await db.coverAssignment.updateMany({ where: { id, releasedAt: null }, data: { releasedAt: new Date(), releaseReason: reason } });
+  return r.count === 1;
+}
+
 async function release(a: CoverAssignment, reason: ReleaseReason, actorUserId?: string) {
-  await prisma.coverAssignment.update({ where: { id: a.id }, data: { releasedAt: new Date(), releaseReason: reason } });
+  // Released twice at the same moment: only the first one tells the teacher.
+  if (!(await markReleased(prisma, a.id, reason))) return;
+  await announceRelease(a, reason, actorUserId);
+}
+
+async function announceRelease(a: CoverAssignment, reason: ReleaseReason, actorUserId?: string) {
   await recordAudit({ action: "cover.release", actorUserId, targetType: "cover", targetId: a.id, detail: { reason, date: a.date, period: a.period } });
   const why = reason === "arrived" ? `${a.absentName} has come in and takes the class.`
     : reason === "declined" ? "The office has let you off; someone else will take it."
@@ -311,17 +326,28 @@ export async function assign(input: AssignInput, actorUserId?: string, now = new
     throw new ConflictError(`${teacher.name} is not free to cover period ${item.period}${why ? ` (${why.toLowerCase()})` : ""}`);
   }
 
-  if (item.cover) {
-    const old = await prisma.coverAssignment.findUniqueOrThrow({ where: { id: item.cover.id } });
-    await release(old, "replaced", actorUserId);
+  // Taking the old cover back and giving the new one happen together or not at all. The
+  // database allows one live cover per class and per cover teacher in a period, so two
+  // people assigning at the same moment cannot both win.
+  const old = item.cover ? await prisma.coverAssignment.findUniqueOrThrow({ where: { id: item.cover.id } }) : null;
+  let row: CoverAssignment;
+  try {
+    row = await prisma.$transaction(async (tx) => {
+      if (old && !(await markReleased(tx, old.id, "replaced"))) throw new ConflictError(STALE_COVER);
+      return tx.coverAssignment.create({
+        data: {
+          date: day.date, period: item.period, sectionId: item.sectionId,
+          absentKey: item.teacherKey, absentTeacherId: await teacherIdFor(item.teacherKey, item.teacherName, tx), absentName: item.teacherName,
+          coverKey: teacher.id, coverTeacherId: await teacherIdFor(teacher.id, teacher.name, tx), coverName: teacher.name,
+          assignedByUserId: actorUserId ?? null,
+        },
+      });
+    });
+  } catch (e) {
+    if (e instanceof Prisma.PrismaClientKnownRequestError && e.code === "P2002") throw new ConflictError(STALE_COVER);
+    throw e;
   }
-  const row = await prisma.coverAssignment.create({
-    data: {
-      date: day.date, period: item.period, sectionId: item.sectionId,
-      absentKey: item.teacherKey, absentName: item.teacherName,
-      coverKey: teacher.id, coverName: teacher.name, assignedByUserId: actorUserId ?? null,
-    },
-  });
+  if (old) await announceRelease(old, "replaced", actorUserId);
   await recordAudit({ action: "cover.assign", actorUserId, targetType: "cover", targetId: row.id, detail: { ...input, date: day.date } });
   const accounts = await accountsOf(teacher.id);
   await noteInThread(accounts,

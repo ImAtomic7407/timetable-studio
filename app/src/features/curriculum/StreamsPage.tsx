@@ -12,21 +12,22 @@ export function StreamsPage() {
   return (
     <div className="page scroll">
       <h1>Streams</h1>
-      <p className="lede">
-        One row per programme. The manager is the person who owns its sections — they can edit the grid
-        for their own stream without touching anyone else's.
-      </p>
 
       <div className="table-wrap">
         <table className="data">
           <thead>
-            <tr><th>Stream</th><th>Code</th><th>Sections</th><th>Manager</th><th>Periods / day</th><th>Days / week</th><th>Note</th></tr>
+            <tr><th>In this draft</th><th>Stream</th><th>Code</th><th>Sections</th><th>Manager</th><th>Periods / day</th><th>Days / week</th><th>Note</th></tr>
           </thead>
           <tbody>
             {snap.streams.map((s) => {
               const sections = snap.sections.filter((x) => x.program === s.name);
               return (
-                <tr key={s.id}>
+                <tr key={s.id} style={s.enabled === false ? { opacity: .55 } : undefined}>
+                  <td>
+                    <input type="checkbox" role="switch" aria-label={`Include ${s.name} in this draft`}
+                           disabled={!canEdit} checked={s.enabled !== false}
+                           onChange={(e) => patch(s.id, { enabled: e.target.checked })} />
+                  </td>
                   <td className="name">{s.name}</td>
                   <td className="mono">{s.code}</td>
                   <td>

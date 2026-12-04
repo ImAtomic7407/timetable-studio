@@ -65,6 +65,13 @@ export class ForbiddenError extends ServiceError {
   }
 }
 
+/** Signed in, but still on a password somebody else saw: nothing else until it is changed. */
+export class MustChangePasswordError extends ServiceError {
+  constructor() {
+    super("Choose your own password before you go on", 403, "must_change_password");
+  }
+}
+
 /**
  * Translate the Prisma errors we expect into our own, so callers and the HTTP
  * layer never pattern-match on Prisma's `P20xx` codes. Anything unrecognised is

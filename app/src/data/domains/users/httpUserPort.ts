@@ -7,12 +7,9 @@ import {
 } from "./userMap";
 
 export class HttpUserPort implements UserPort {
-  /** Roles change rarely; one fetch per session is enough to translate them. */
-  private roles: BackendRole[] | null = null;
-
-  private async roleList(): Promise<BackendRole[]> {
-    if (!this.roles) this.roles = await apiRequest<BackendRole[]>("/api/roles");
-    return this.roles;
+  /** Fetched on every save: a role made a moment ago in the role builder must be found. */
+  private roleList(): Promise<BackendRole[]> {
+    return apiRequest<BackendRole[]>("/api/roles");
   }
 
   async list(): Promise<User[]> {

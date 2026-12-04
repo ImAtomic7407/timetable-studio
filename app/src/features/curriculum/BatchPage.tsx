@@ -80,10 +80,6 @@ export function BatchPage() {
   return (
     <div className="page scroll">
       <PageName route="batch" />
-      <p className="lede">
-        Each class, subject by subject. The weekly count, the teacher and the room set here are what generating
-        aims for; <em>Scheduled now</em> is what the open timetable actually has.
-      </p>
 
       {mayEdit && !setupEditable && activeTimetable && (
         <p className="sealed">“{activeTimetable.name}” is {activeTimetable.status}, so its setup is sealed — open a draft to change it.</p>

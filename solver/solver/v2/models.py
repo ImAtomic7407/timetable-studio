@@ -40,6 +40,7 @@ class SolverClass(BaseModel):
     preferredPeriods: List[int] = Field(default_factory=list)
     avoidPeriods: List[int] = Field(default_factory=list)
     combinedWithSectionId: Optional[str] = None
+    labRoomIds: Optional[List[str]] = None
 
 class SolverLockedPlacement(BaseModel):
     model_config = ConfigDict(frozen=True, extra="forbid")

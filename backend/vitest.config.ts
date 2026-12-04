@@ -21,6 +21,8 @@ export default defineConfig({
       "../app/src/**/*.test.ts",
     ],
     globalSetup: "./test/globalSetup.ts",
+    // A fixed card key, so tests never touch (or make) a key file in the home folder.
+    env: { QR_KEY: "00112233445566778899aabbccddeeff00112233445566778899aabbccddeeff" },
     fileParallelism: false,
     hookTimeout: 60_000,
     testTimeout: 30_000,

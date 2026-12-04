@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import request from "supertest";
-import { resetDomain, authed, prisma } from "./helpers.js";
+import { resetDomain, authed, prisma, teacherFields, pw } from "./helpers.js";
 import { createApp } from "../src/http/server.js";
 import { resetQrAttempts } from "../src/http/routes/auth.js";
 
@@ -19,7 +19,7 @@ async function makeUser(devToken: string, username: string, key: string) {
   const res = await request(app)
     .post("/api/users")
     .set("Authorization", `Bearer ${devToken}`)
-    .send({ username, name: username, roleId: await roleId(key) });
+    .send({ username, name: username, password: pw(username), roleId: await roleId(key), ...(await teacherFields(key, username)) });
   expect(res.status, JSON.stringify(res.body)).toBe(201);
   return res.body.id as string;
 }
@@ -126,15 +126,25 @@ describe("QR identity sign-in", () => {
     expect(loginRes.body.error.message).toMatch(/switched off/i);
   });
 
-  it("POST /api/users/:id/qr requires users.manage (a registrar gets 403)", async () => {
+  it("POST /api/users/:id/qr: a teacher gets 403; a registrar makes a teacher's card but never a registrar's or the developer's", async () => {
     const dev = await authed(app);
     await makeUser(dev.token, "reg", "registrar");
+    const otherReg = await makeUser(dev.token, "reg3", "registrar");
     const targetId = await makeUser(dev.token, "teacher6", "teacher");
+    const devId = (await dev.get("/api/auth/me")).body.user.id;
 
-    const reg = await authed(app, "reg", "reg123");
-    const issueRes = await reg.post(`/api/users/${targetId}/qr`);
-    expect(issueRes.status).toBe(403);
-    expect(issueRes.body.error.code).toBe("forbidden");
+    const teach = await authed(app, "teacher6", pw("teacher6"));
+    const denied = await teach.post(`/api/users/${targetId}/qr`);
+    expect(denied.status).toBe(403);
+    expect(denied.body.error.code).toBe("forbidden");
+
+    const reg = await authed(app, "reg", pw("reg"));
+    expect((await reg.post(`/api/users/${targetId}/qr`)).status).toBe(200);
+    for (const id of [otherReg, devId]) {
+      const res = await reg.post(`/api/users/${id}/qr`);
+      expect(res.status).toBe(403);
+      expect(JSON.stringify(res.body)).not.toMatch(/CTS1:/);
+    }
   });
 
   it("POST /api/auth/qr-login needs no session (it is public)", async () => {
@@ -165,6 +175,61 @@ describe("QR identity sign-in", () => {
     expect(statusRes.body.secret).toBeUndefined();
     expect(statusRes.body.payload).toBeUndefined();
     expect(statusRes.body.secretHash).toBeUndefined();
+  });
+});
+
+// "Save teachers' cards" (app features/cards) fetches each card through this
+// one route, so these refusals are the whole of what guards the saved folder.
+describe("showing a staff card again (what saving teachers' cards uses)", () => {
+  it("needs users.manage and a role below yours: a teacher and an equal registrar get 403 and no card", async () => {
+    const dev = await authed(app);
+    await makeUser(dev.token, "reg2", "registrar");
+    const regTarget = await makeUser(dev.token, "reg4", "registrar");
+    const targetId = await makeUser(dev.token, "teacher9", "teacher");
+    await dev.post(`/api/users/${targetId}/qr`).expect(200);
+    await dev.post(`/api/users/${regTarget}/qr`).expect(200);
+
+    const teach = await authed(app, "teacher9", pw("teacher9"));
+    const reg = await authed(app, "reg2", pw("reg2"));
+    for (const res of [await teach.get(`/api/users/${targetId}/qr/card`), await reg.get(`/api/users/${regTarget}/qr/card`)]) {
+      expect(res.status).toBe(403);
+      expect(res.body.card).toBeUndefined();
+      expect(JSON.stringify(res.body)).not.toMatch(/CTS1:/);
+    }
+    expect((await reg.get(`/api/users/${targetId}/qr/card`)).status).toBe(200);
+  });
+
+  it("shows the card the teacher carries, never a new one, and each showing is in the audit log", async () => {
+    const dev = await authed(app);
+    const targetId = await makeUser(dev.token, "teacher10", "teacher");
+    const made = (await dev.post(`/api/users/${targetId}/qr`).expect(200)).body;
+
+    const first = (await dev.get(`/api/users/${targetId}/qr/card`).expect(200)).body.card;
+    const second = (await dev.get(`/api/users/${targetId}/qr/card`).expect(200)).body.card;
+    expect(first.payload).toBe(made.payload);
+    expect(second.payload).toBe(made.payload);
+    expect(await prisma.qrCredential.count({ where: { userId: targetId } })).toBe(1);
+    await request(app).post("/api/auth/qr-login").send({ code: made.payload }).expect(200);
+
+    const views = (await dev.get(`/api/audit?action=qr_view`).expect(200)).body as { targetId: string }[];
+    expect(views.filter((v) => v.targetId === targetId)).toHaveLength(2);
+  });
+
+  it("a teacher with no card gets none: showing never makes one", async () => {
+    const dev = await authed(app);
+    const targetId = await makeUser(dev.token, "teacher11", "teacher");
+    expect((await dev.get(`/api/users/${targetId}/qr/card`).expect(200)).body.card).toBeNull();
+    expect(await prisma.qrCredential.count({ where: { userId: targetId } })).toBe(0);
+  });
+
+  it("a student's account cannot be reached through the staff route", async () => {
+    const dev = await authed(app);
+    const student = await prisma.user.create({
+      data: { username: "stu-route", name: "Stu", passwordHash: "x", kind: "STUDENT", roleId: await roleId("student") },
+    });
+    const res = await dev.get(`/api/users/${student.id}/qr/card`);
+    expect(res.status).toBeGreaterThanOrEqual(400);
+    expect(res.body.card).toBeUndefined();
   });
 });
 

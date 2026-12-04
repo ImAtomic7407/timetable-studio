@@ -21,7 +21,7 @@ export function MessagesPage() {
   if (!isBackendDomain("auth")) return (
     <div className="page scroll">
       <h1>Messages</h1>
-      <p className="lede">Teachers write to the office through the college server. Sign in against the server to read and answer them.</p>
+      <p className="lede">Sign in on the college server to see this.</p>
     </div>
   );
   return <Messages />;
@@ -40,6 +40,8 @@ function Messages() {
   }, []);
   useEffect(() => { void loadList(); }, [loadList]);
   const [pulse, setPulse] = useState(0);
+  // On a narrow screen the list and the conversation take turns; this says which is up.
+  const [reading, setReading] = useState(false);
   useLive(["messages", "cover"], () => { void loadList(); setPulse((n) => n + 1); });
 
   // Whoever is waiting for an answer opens first.
@@ -64,11 +66,10 @@ function Messages() {
       <div className="page-head">
         <div>
           <h1>Messages</h1>
-          <p className="lede">Teachers write to the office here, and ask to be let off a cover. Everyone in the office sees the same conversations.</p>
         </div>
       </div>
       {error && <div className="note bad">Could not load messages: {error}</div>}
-      <div className="msg-grid">
+      <div className={`msg-grid${reading ? " reading" : ""}`}>
         <aside className="msg-list" aria-label="Conversations">
           <div className="msg-list-head">
             <span>Teachers</span>
@@ -80,11 +81,11 @@ function Messages() {
                 {threads.map((t) => (
                   <li key={t.userId}>
                     <button className={`msg-row${t.userId === openId ? " on" : ""}${t.unread ? " unread" : ""}`} aria-current={t.userId === openId || undefined}
-                      onClick={() => setOpenId(t.userId)}>
+                      onClick={() => { setOpenId(t.userId); setReading(true); }}>
                       <span className="msg-avatar" aria-hidden="true">{t.name.replace(/^(mr|ms|mrs|dr|prof)\.?\s+/i, "")[0]}</span>
                       <span className="msg-row-main">
                         <span className="msg-row-top"><b>{t.name}</b><time>{ago(t.last.createdAt)}</time></span>
-                        <span className="msg-row-last">{t.last.from === "office" ? "You: " : ""}{t.last.body}</span>
+                        <span className="msg-row-last" data-ui-skip>{t.last.from === "office" ? "You: " : ""}{t.last.body}</span>
                         {t.waiting && <span className="msg-flag">Asks to be let off a cover</span>}
                       </span>
                       {t.unread > 0 && <span className="msg-unread">{t.unread}</span>}
@@ -94,7 +95,7 @@ function Messages() {
               </ul>}
         </aside>
         <section className="msg-thread">
-          {open ? <Conversation thread={open} onChange={(t) => { setOpen(t); void loadList(); }} toast={toast} />
+          {open ? <Conversation thread={open} onChange={(t) => { setOpen(t); void loadList(); }} toast={toast} onBack={() => setReading(false)} />
             : <div className="msg-empty msg-pad">Pick a teacher to read the conversation.</div>}
         </section>
       </div>
@@ -102,8 +103,9 @@ function Messages() {
   );
 }
 
-function Conversation({ thread, onChange, toast }: {
+function Conversation({ thread, onChange, toast, onBack }: {
   thread: OfficeThread; onChange: (t: OfficeThread) => void; toast: (text: string, tone?: "ok" | "bad" | "info") => void;
+  onBack: () => void;
 }) {
   const body = useRef<HTMLDivElement>(null);
   const [text, setText] = useState("");
@@ -132,6 +134,7 @@ function Conversation({ thread, onChange, toast }: {
   return (
     <>
       <header className="msg-thread-head">
+        <button type="button" className="btn sm ghost msg-back" onClick={onBack} aria-label="Back to all conversations">‹ All</button>
         <span className="msg-avatar lg" aria-hidden="true">{thread.name.replace(/^(mr|ms|mrs|dr|prof)\.?\s+/i, "")[0]}</span>
         <div><b>{thread.name}</b><span>Teacher · everyone in the office sees this conversation</span></div>
       </header>
@@ -173,7 +176,7 @@ function Notice({ m, name }: { m: Message; name: string }) {
 function Bubble({ m }: { m: Message }) {
   const office = m.from === "office";
   return (
-    <div className={`msg-bub${office ? " office" : ""}`}>
+    <div className={`msg-bub${office ? " office" : ""}`} data-ui-skip>
       {office && m.authorName && <span className="msg-by">{m.authorName}</span>}
       {m.body}
       <span className="msg-at">{clock(m.createdAt)}{office ? (m.read ? " · Seen" : " · Sent") : ""}</span>
@@ -191,7 +194,7 @@ export function DeclineCard({ m, name, open, busy, onAnswer }: {
   return (
     <div className={`msg-decline${open ? " open" : ""}`}>
       <span className="msg-decline-k">Asks to be let off a cover · {clock(m.createdAt)}</span>
-      <blockquote>{m.body}</blockquote>
+      <blockquote data-ui-skip>{m.body}</blockquote>
       {open && m.coverId ? (
         <div className="msg-decline-act">
           {!pick ? (

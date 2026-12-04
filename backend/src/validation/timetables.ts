@@ -5,6 +5,11 @@ export const createTimetableSchema = z.object({
   note: z.string().optional(),
   fromId: z.string().optional(),
   configFromId: z.string().optional(),
+  /** Start from the whole college (every stream) instead of the CS school alone. */
+  wholeCollege: z.boolean().optional(),
+}).refine((d) => !(d.wholeCollege && (d.fromId || d.configFromId)), {
+  message: "A whole-college timetable starts fresh; it cannot also copy another timetable",
+  path: ["wholeCollege"],
 });
 
 export const updateTimetableMetaSchema = z.object({
@@ -37,6 +42,11 @@ export const duplicateTimetableSchema = z.object({
 
 export const importConfigSchema = z.object({
   sourceId: z.string().min(1, "sourceId is required"),
+});
+
+export const editAccessSchema = z.object({
+  editAccess: z.enum(["OPEN", "LISTED"]),
+  editorIds: z.array(z.string().min(1).max(64)).max(200).default([]),
 });
 
 export const generateTimetableSchema = z.object({

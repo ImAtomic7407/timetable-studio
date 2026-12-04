@@ -118,7 +118,7 @@ describe("a cover teacher who is away", () => {
 describe("cover over HTTP", () => {
   // The routes read the real clock. Hold it at 07:00 on the fixture Monday so
   // "nothing has begun yet" stays true whatever day the suite runs.
-  beforeEach(() => { vi.useFakeTimers({ toFake: ["Date"] }); vi.setSystemTime(mon(7, 0)); });
+  beforeEach(() => { vi.useFakeTimers({ toFake: ["Date"] }); vi.setSystemTime(mon(8, 55)); });
   afterEach(() => { vi.useRealTimers(); });
 
   it("assigns, releases when the teacher is marked in, and saves the weights", async () => {

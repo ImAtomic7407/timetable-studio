@@ -1,6 +1,6 @@
 import { prisma } from "../db/client.js";
 import { NotFoundError, mapPrismaError } from "./errors.js";
-import type { ConstraintConfig, ConstraintRule } from "@prisma/client";
+import { Prisma, type ConstraintConfig, type ConstraintRule } from "@prisma/client";
 
 /**
  * The GLOBAL rule book — the college's current default weight, note and params
@@ -40,12 +40,16 @@ export type RuleBookEntry = {
   weight: number | null;
   params: Record<string, number> | null;
   notes: string | null;
+  /** Breaks shown in their own colour. Null until set: the app's default applies. */
+  special: boolean | null;
 };
 
 export type RuleConfigWrite = {
   weight: number;
   notes?: string | null;
   params?: Record<string, number> | null;
+  /** Left out = keep what is saved. */
+  special?: boolean;
 };
 
 /** Prisma hands Json back as `unknown`; the write side guarantees the shape. */
@@ -69,6 +73,7 @@ function toEntry(rule: ConstraintRule, config: ConstraintConfig | null): RuleBoo
     weight: config ? config.weight : null,
     params: config ? readParams(config.params) : null,
     notes: config ? config.notes : null,
+    special: config ? config.special : null,
   };
 }
 
@@ -115,16 +120,30 @@ export async function setRuleBookEntry(key: string, input: RuleConfigWrite): Pro
     weight: input.weight,
     params: input.params ?? {},
     notes: input.notes ?? null,
+    ...(input.special === undefined ? {} : { special: input.special }),
   };
 
   try {
     const saved = existing
       ? await prisma.constraintConfig.update({ where: { id: existing.id }, data })
-      : await prisma.constraintConfig.create({
-          data: { ruleId: rule.id, scope: "GLOBAL", scopeId: null, ...data },
-        });
+      : await createOrUpdateGlobal(rule.id, data);
     return toEntry(rule, saved);
   } catch (e) {
     mapPrismaError(e);
+  }
+}
+
+/**
+ * First save of a rule's college-wide setting. The database keeps one such row per rule
+ * (`ConstraintConfig_global_key`); if someone else saved it at the same moment, the later
+ * save simply updates that row.
+ */
+async function createOrUpdateGlobal(ruleId: string, data: { isHard: boolean; weight: number; params: Prisma.InputJsonValue; notes: string | null; special?: boolean }) {
+  try {
+    return await prisma.constraintConfig.create({ data: { ruleId, scope: "GLOBAL", scopeId: null, ...data } });
+  } catch (e) {
+    if (!(e instanceof Prisma.PrismaClientKnownRequestError && e.code === "P2002")) throw e;
+    const row = await prisma.constraintConfig.findFirstOrThrow({ where: { ruleId, scope: "GLOBAL", scopeId: null } });
+    return prisma.constraintConfig.update({ where: { id: row.id }, data });
   }
 }

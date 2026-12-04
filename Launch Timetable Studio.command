@@ -1,19 +1,21 @@
 #!/bin/zsh
-# Double-click this file in Finder to start Timetable Studio.
+# Double-click this file in Finder to start Timetable Studio. Closing this
+# Terminal window stops it.
 #
-# It starts BOTH halves of the system — the server that holds the accounts and
-# the QR cards, and the app you look at — waits until the server actually
-# answers, then opens the browser. Closing this Terminal window stops both.
+# It runs app + server on one https address, port 8443 (what the always-on
+# server did until 2026-11-23; that one is switched off): this Mac, other
+# computers on the wifi and the phone app (https://<tailscale-ip>:8443 over
+# Tailscale) reach it only while this window is open.
 #
-# The server keeps its database in backend/.pgdata, so accounts and issued QR
-# cards are still there tomorrow. (`npm run dev:embedded` is the throwaway
-# version — it wipes everything on every run. This launcher never uses it.)
+# The database lives in backend/.pgdata (port 55432), so accounts and issued QR
+# cards are still there tomorrow. For editing the app with live reload, close
+# this window and use `cd backend && npm run dev:local` + `cd app && npm run dev`.
 
 set -e
 ROOT="$(cd "$(dirname "$0")" && pwd)"
-APP_PORT=5180
-API_PORT=4000
-LOG="$ROOT/backend/dev-server.log"
+PORT=8443
+mkdir -p "$ROOT/backend/logs"
+LOG="$ROOT/backend/logs/server.out.log"
 
 if ! command -v node >/dev/null 2>&1; then
   echo "Node.js is not installed."
@@ -29,74 +31,87 @@ if [ ! -d "$ROOT/app/node_modules" ] || [ ! -d "$ROOT/backend/node_modules" ]; t
   [ -d "$ROOT/backend/node_modules" ] || (cd "$ROOT/backend" && npm install)
 fi
 
-api_up() { curl -fsS -m 2 -o /dev/null "http://localhost:$API_PORT/health" 2>/dev/null; }
+up() { curl -fsSk -m 2 -o /dev/null "https://localhost:$PORT/health" 2>/dev/null; }
 
-API_PID=""
-stop_all() {
-  if [ -n "$API_PID" ]; then
-    echo "\nStopping the server…"
-    kill "$API_PID" 2>/dev/null || true
-    wait "$API_PID" 2>/dev/null || true
-  fi
-}
-trap stop_all EXIT INT TERM
-
-if api_up; then
-  echo "  Server already running on port $API_PORT — leaving it alone."
-else
-  echo "  Starting the server (accounts, QR cards, timetables)…"
-  (cd "$ROOT/backend" && npm run dev:local) > "$LOG" 2>&1 &
-  API_PID=$!
-
-  # First start builds the database, so allow a generous wait.
-  for i in {1..60}; do
-    if api_up; then break; fi
-    if ! kill -0 "$API_PID" 2>/dev/null; then
-      echo
-      echo "  The server stopped while starting up. Last lines of the log:"
-      echo
-      tail -20 "$LOG"
-      echo
-      read "?Press return to close."
-      exit 1
-    fi
-    sleep 2
-  done
-
-  if ! api_up; then
-    echo
-    echo "  The server did not come up in time. Full log: $LOG"
-    echo
-    tail -20 "$LOG"
-    echo
-    read "?Press return to close."
-    exit 1
-  fi
-  echo "  Server ready on http://localhost:$API_PORT"
+if up; then
+  echo "  Timetable Studio is already running on port $PORT — opening it."
+  open "https://localhost:$PORT"
+  sleep 2
+  exit 0
 fi
 
 # HTTPS certificate for this Mac and the phone (made once, refreshed when the
-# wifi address changes). This Mac is asked once to trust it — macOS shows a
-# password prompt — so the browser here opens without a warning.
+# wifi address changes). This Mac is asked once to trust it.
 CA_PEM="$(node "$ROOT/app/scripts/dev-cert.mjs")"
 if ! security find-certificate -c "Timetable Studio local dev" >/dev/null 2>&1; then
   echo "  Trusting the local HTTPS certificate on this Mac (one time)…"
   security add-trusted-cert -r trustRoot -k "$HOME/Library/Keychains/login.keychain-db" "$CA_PEM" \
     || echo "  Skipped. The browser will warn once; choose to continue."
 fi
-PHONE_HOST="$(scutil --get LocalHostName 2>/dev/null || hostname -s).local"
 
+# No version starts unless every check passed on this exact code. Unchanged code
+# was already checked and starts at once; after a change this takes ~6 minutes.
+[ ! -f "$ROOT/scripts/gate/gate.mjs" ] || echo "  Checking this version (all tests; ~6 minutes when the code has changed)…"
+[ ! -f "$ROOT/scripts/gate/gate.mjs" ] || node "$ROOT/scripts/gate/gate.mjs" --if-changed || {
+  echo
+  echo "  This version is not started: a check above failed."
+  echo "  Fix it, or go back to the last good version, then open this again."
+  read "?Press return to close."
+  exit 1
+}
+
+echo "  Getting the app ready…"
+(cd "$ROOT/app" && npm run build >/dev/null 2>&1) || {
+  echo "  The app did not build. Run 'cd app && npm run build' to see why."
+  read "?Press return to close."
+  exit 1
+}
+
+echo "  Starting Timetable Studio…"
+(
+  cd "$ROOT/backend"
+  PORT=$PORT APP_DIR="$ROOT/app/dist" \
+  TLS_CERT="$ROOT/app/.certs/dev-cert.pem" TLS_KEY="$ROOT/app/.certs/dev-key.pem" \
+  exec node node_modules/tsx/dist/cli.mjs scripts/dev-local.mts
+) >> "$LOG" 2>&1 &
+SERVER_PID=$!
+
+STOPPED=""
+stop_all() {
+  # zsh: a trap set inside a function is the function's own, so a flag keeps this to one run.
+  [ -n "$STOPPED" ] && return
+  STOPPED=1
+  echo "\n  Stopping Timetable Studio…"
+  kill "$SERVER_PID" 2>/dev/null || true
+  wait "$SERVER_PID" 2>/dev/null || true
+}
+trap stop_all EXIT INT TERM HUP
+
+# A first start builds the database, so allow a generous wait.
+for i in {1..60}; do
+  up && break
+  if ! kill -0 "$SERVER_PID" 2>/dev/null; then
+    echo "\n  It stopped while starting. Last lines of $LOG:\n"
+    tail -20 "$LOG"
+    read "?Press return to close."
+    exit 1
+  fi
+  sleep 2
+done
+if ! up; then
+  echo "\n  It did not come up in time. Last lines of $LOG:\n"
+  tail -20 "$LOG"
+  read "?Press return to close."
+  exit 1
+fi
+
+HOST="$(scutil --get LocalHostName 2>/dev/null || hostname -s).local"
 echo
-echo "  Timetable Studio  →  https://localhost:$APP_PORT"
-echo "  On a phone (same wifi)  →  https://$PHONE_HOST:$APP_PORT"
-echo "    First time on the phone: open https://$PHONE_HOST:$APP_PORT/dev-ca.crt"
-echo "    and install it to remove the \"not private\" warning (see docs/STATUS.md)."
+echo "  Timetable Studio  →  https://localhost:$PORT"
+echo "  Other computers on the wifi  →  https://$HOST:$PORT"
+echo "  Phone app (Tailscale)  →  https://<tailscale-ip>:$PORT"
 echo "  Leave this window open. Close it to stop everything."
-echo "  Server log: $LOG"
+echo "  Log: $LOG"
 echo
-
-# Give Vite a moment to bind the port, then open the browser.
-( sleep 3; open "https://localhost:$APP_PORT" ) &
-
-cd "$ROOT/app"
-npm run dev -- --port "$APP_PORT" --strictPort
+open "https://localhost:$PORT"
+wait "$SERVER_PID"

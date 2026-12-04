@@ -1,5 +1,8 @@
-import { PrismaClient } from "@prisma/client";
-import { describeError, emit, newId, shape } from "../log/logger.js";
+import type { PrismaClient } from "@prisma/client";
+import { newPrismaClient } from "./connect.js";
+import { currentScope, describeError, emit, newId, shape } from "../log/logger.js";
+import { noteRawRead, noteRead, noteWrite } from "../cache/index.js";
+import { rawOnlyReads, tablesRead, tablesWritten } from "../cache/tables.js";
 
 /**
  * One PrismaClient for the process. PrismaClient reads DATABASE_URL at
@@ -11,7 +14,7 @@ import { describeError, emit, newId, shape } from "../log/logger.js";
  * count and ids). It is logged under the span that made it, so the log shows
  * which service function read or wrote which rows for which request.
  */
-const base = new PrismaClient();
+const base = newPrismaClient();
 
 const WRITES = new Set(["create", "createMany", "createManyAndReturn", "update", "updateMany", "updateManyAndReturn", "upsert", "delete", "deleteMany"]);
 
@@ -36,7 +39,11 @@ function answered(result: unknown) {
   if (typeof result === "object") {
     if ("count" in result && Object.keys(result).length === 1) return { count: (result as { count: unknown }).count };
     const id = idOf(result);
-    return id !== undefined ? { rows: 1, id } : { value: shape(result) };
+    if (id !== undefined) return { rows: 1, id };
+    // Totals (_count, _sum, ...) are numbers worth seeing; any other row without an id is named
+    // by its fields only, so a student's or teacher's details never reach the log this way.
+    const keys = Object.keys(result);
+    return keys.every((k) => k.startsWith("_")) ? { value: shape(result) } : { rows: 1, fields: keys.slice(0, 20) };
   }
   return { value: result };
 }
@@ -45,6 +52,24 @@ function answered(result: unknown) {
 function isSeenStamp(table: string, operation: string, args: unknown) {
   const data = (args as { data?: Record<string, unknown> } | undefined)?.data;
   return table === "Session" && operation === "update" && !!data && Object.keys(data).every((k) => k === "lastSeenAt");
+}
+
+/**
+ * Tell the read cache (cache/index.ts) what this query touched: a read inside a
+ * cached load makes it depend on those tables; a write clears them. A session's
+ * "last seen" stamp is left out: nothing cached reads it, and it happens on
+ * every request.
+ */
+function tellCache(model: string | undefined, operation: string, args: unknown) {
+  if (!model) {
+    if (!operation.startsWith("$queryRaw") && !operation.startsWith("$executeRaw")) return;
+    if (rawOnlyReads(args)) noteRawRead();
+    else noteWrite("all", currentScope().request);
+    return;
+  }
+  if (WRITES.has(operation)) {
+    if (!isSeenStamp(model, operation, args)) noteWrite(tablesWritten(model, operation, args), currentScope().request);
+  } else noteRead(tablesRead(model, args));
 }
 
 const extended = base.$extends({
@@ -58,6 +83,7 @@ const extended = base.$extends({
       const lvl = WRITES.has(operation) && !isSeenStamp(table, operation, args) ? "info" : "debug";
       try {
         const result = await query(args);
+        tellCache(model, operation, args);
         const ms = Math.round((performance.now() - started) * 10) / 10;
         const out = answered(result);
         const n = "rows" in out ? `${out.rows} row${out.rows === 1 ? "" : "s"}` : "count" in out ? `${out.count} row(s)` : "done";

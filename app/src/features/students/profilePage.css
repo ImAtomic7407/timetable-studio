@@ -1,0 +1,91 @@
+/* A student's page (StudentProfile.tsx): one scrolling layer over the page it was
+   opened from, inside the office's page area so the sidebar and top bar stay.
+   Under the phone drawer (39–40), dialogs (60) and toasts (80). Colours only from tokens. */
+.spp-layer{position:absolute;inset:0;z-index:30;overflow-y:auto;overscroll-behavior:contain;background:var(--bg);
+  container:spp / inline-size;animation:spp-in .32s var(--ease)}
+.spp-layer.is-whole{position:fixed}
+.spp-layer:focus{outline:none}
+@keyframes spp-in{from{opacity:0;transform:translateY(6px)}}
+@media (prefers-reduced-motion:reduce){.spp-layer{animation:none}}
+
+.spp{--spp-pad:clamp(16px,3.2vw,36px);--spp-gap:clamp(28px,3.6vw,44px);
+  padding-bottom:calc(56px + env(safe-area-inset-bottom))}
+.spp-wrap{max-width:min(1160px,100%);margin-inline:auto;padding:0 var(--spp-pad);display:grid;gap:var(--spp-gap)}
+
+/* ---- header: photo, name, roll no. and class, chips; the actions on the right */
+.spp-head{max-width:min(1160px,100%);margin-inline:auto;
+  padding:clamp(18px,3cqi,36px) var(--spp-pad) clamp(16px,2.4cqi,24px);
+  display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:end;gap:14px clamp(16px,2.6cqi,28px)}
+.spp-photo{inline-size:clamp(84px,13cqi,148px);aspect-ratio:4/5;border-radius:var(--r-lg);overflow:hidden;
+  display:grid;place-items:center;background:var(--brand-soft);color:var(--brand-text);border:1px solid var(--line)}
+.spp-photo img{inline-size:100%;block-size:100%;object-fit:cover;display:block}
+.spp-photo span{font:600 clamp(26px,4.2cqi,44px)/1 var(--display);letter-spacing:.02em}
+.spp-who{min-width:0;display:grid;gap:6px}
+.spp-name{margin:0;font:600 clamp(24px,3.6cqi,38px)/1.08 var(--display);letter-spacing:-.012em;color:var(--ink);
+  overflow-wrap:anywhere;text-wrap:balance}
+.spp-name:focus{outline:none}
+.spp-name:focus-visible{outline:2px solid var(--focus);outline-offset:4px;border-radius:var(--r-sm)}
+.spp-line{margin:0;color:var(--ink-2);font-size:14px}
+.spp-line .mono{font-family:var(--mono);font-size:13px;color:var(--ink)}
+.spp-chips{margin:4px 0 0;display:flex;flex-wrap:wrap;gap:6px}
+.spp-reason{margin:0;font-size:12.5px;color:var(--mute)}
+.spp-actions{display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end;align-self:end}
+@container spp (max-width:760px){
+  .spp-head{grid-template-columns:auto minmax(0,1fr);align-items:center}
+  .spp-actions{grid-column:1 / -1;justify-content:flex-start}
+}
+@container spp (max-width:440px){.spp-actions .btn{flex:1 1 auto}}
+
+/* ---- the bar of parts: sticks to the top, the part in view underlined in gold */
+.spp-bar{position:sticky;top:0;z-index:2;display:flex;align-items:center;gap:6px;background:var(--bg);
+  border-bottom:1px solid var(--line);padding:0 max(var(--spp-pad),calc((100% - 1160px) / 2 + var(--spp-pad)))}
+.spp-back{flex:none;gap:4px;padding-inline:6px 10px;min-height:40px}
+.spp-back svg{transform:scaleX(-1)}
+.spp-back + .spp-nav{border-left:1px solid var(--line);padding-left:6px}
+.spp-nav{display:flex;gap:2px;min-width:0;flex:1}
+.spp-nav button{appearance:none;background:none;border:0;border-bottom:2px solid transparent;margin-bottom:-1px;
+  padding:0 clamp(10px,1.6cqi,14px);min-height:46px;font:600 13px/1 var(--body);color:var(--mute);cursor:pointer;
+  white-space:nowrap;transition:color .15s var(--ease),border-color .15s var(--ease)}
+.spp-nav button:hover{color:var(--ink)}
+.spp-nav button[aria-current="true"]{color:var(--ink);border-bottom-color:var(--accent)}
+.spp-nav button:focus-visible{outline:2px solid var(--focus);outline-offset:-4px;border-radius:var(--r-sm)}
+[data-spp-section]{scroll-margin-top:62px}
+
+/* ---- overview: one strip of figures, each a way into its part */
+.spp-overview{padding-top:clamp(18px,2.6cqi,28px)}
+.spp-glance{list-style:none;margin:0;padding:0;display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:1px;
+  background:var(--line);border:1px solid var(--line);border-radius:var(--r-lg);overflow:hidden}
+.spp-glance li{background:var(--surface);min-width:0;display:grid}
+.spp-glance :is(button,div){appearance:none;border:0;background:none;text-align:left;font:inherit;color:inherit;
+  display:grid;gap:4px;align-content:start;padding:14px clamp(14px,1.8cqi,20px);min-height:44px}
+.spp-glance button{cursor:pointer;transition:background-color .15s var(--ease)}
+.spp-glance button:hover{background:var(--surface-2)}
+.spp-glance button:focus-visible{outline:2px solid var(--focus);outline-offset:-2px}
+.spp-g-label{font-size:12px;color:var(--mute)}
+.spp-glance b{font:600 clamp(20px,2.4cqi,26px)/1.1 var(--display);color:var(--ink);font-variant-numeric:tabular-nums}
+.spp-glance b.is-short{color:var(--warn)}
+.spp-g-sub{font-size:12px;color:var(--ink-2)}
+@container spp (max-width:640px){
+  .spp-glance{grid-auto-flow:row;grid-template-columns:repeat(2,minmax(0,1fr))}
+  .spp-glance li:last-child:nth-child(odd){grid-column:1 / -1}
+}
+
+/* ---- the parts: two columns when there is room, hairlines instead of boxes */
+.spp-pair{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,26rem),1fr));
+  gap:var(--spp-gap) clamp(28px,4cqi,56px);align-items:start}
+.spp-pair > *,.spp-stack{min-width:0}
+.spp-stack{display:grid;gap:var(--spp-gap)}
+.spp-h{margin:0 0 12px;padding-bottom:10px;border-bottom:1px solid var(--line);
+  font:600 clamp(17px,1.9cqi,20px)/1.2 var(--display);letter-spacing:-.005em;color:var(--ink)}
+.spp .sp-att-top{padding-bottom:10px;border-bottom:1px solid var(--line);margin-bottom:12px}
+.spp .sp-att-top .spp-h{margin:0;padding:0;border:0}
+.spp-sub{margin:12px 0 6px;font:600 12px/1.3 var(--body);color:var(--mute)}
+.spp-club-list:first-of-type .spp-sub{margin-top:0}
+.spp-clubs{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:6px}
+.spp-clubs .pill{font-size:12px;padding:3px 10px}
+
+@media print{
+  .main:has(> .spp-layer) > :not(.spp-layer){display:none}
+  .spp-layer{position:static;overflow:visible;animation:none}
+  .spp-bar,.spp-actions{display:none}
+}

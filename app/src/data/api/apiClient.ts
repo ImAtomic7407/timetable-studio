@@ -7,6 +7,10 @@
  * session a request fails, and the app sends the person back to sign in.
  */
 import { API_URL } from "./backendConfig";
+import { deviceId } from "../../native/device";
+import { usesCopy } from "../../native/platform";
+import { answerFromPack } from "../../native/pack";
+import { ANSWER_MS, isAway, markAway } from "../../native/reach";
 
 /** Survives a page reload so a shift isn't a sign-in every time the tab moves. */
 const TOKEN_KEY = "cts.session";
@@ -59,7 +63,8 @@ export class SessionExpiredError extends Error {
  */
 export class BackendUnreachableError extends Error {
   constructor() {
-    super(`Can't reach the server at ${API_URL || window.location.origin}. Start the backend, then try again.`);
+    // Plain words for everyone: the person only needs to know to try again. Only a developer's own dev server names the cause.
+    super(import.meta.env.DEV && !usesCopy() ? `Can't reach the server at ${API_URL || window.location.origin}. Start the backend, then try again.` : "This can't be shown just now. Try again in a moment.");
     this.name = "BackendUnreachableError";
   }
 }
@@ -98,14 +103,64 @@ async function readError(res: Response): Promise<ApiError> {
   return new ApiError(message, res.status, code, body?.error?.details);
 }
 
+/** A read inside the phone app: it waits 6 s for an answer at most. */
+async function sendTimed(url: string, init: RequestInit): Promise<Response> {
+  const ctl = new AbortController();
+  const stop = setTimeout(() => ctl.abort(), ANSWER_MS);
+  try {
+    return await fetch(url, { ...init, signal: ctl.signal });
+  } finally {
+    clearTimeout(stop);
+  }
+}
+
+/** What the phone kept for this read, or the plain "can't reach" refusal when it kept nothing for it. */
+async function fromPack<T>(path: string): Promise<T> {
+  const kept = await answerFromPack(path);
+  if (kept === undefined) throw new BackendUnreachableError();
+  return kept as T;
+}
+
+/**
+ * A read for the pack's own refresh: the session is attached but the "away" answer is never used,
+ * so refreshing can never be answered by what it is refreshing.
+ */
+export async function apiRawGet(path: string, headers?: Record<string, string>): Promise<Response> {
+  if (!authToken) throw new SessionExpiredError("Not signed in");
+  const res = await send(`${API_URL}${path}`, { headers: { ...headers, Authorization: `Bearer ${authToken}` } });
+  if (res.status === 401) {
+    setToken(null);
+    throw new SessionExpiredError((await readError(res)).message);
+  }
+  return res;
+}
+
 export async function apiRequest<T>(path: string, init?: RequestInit): Promise<T> {
   if (!authToken) throw new SessionExpiredError("Not signed in");
+
+  // In the phone app a read that gets no answer is answered from the pack (spec 7.3).
+  const keepable = usesCopy() && (init?.method ?? "GET").toUpperCase() === "GET";
+  if (keepable && isAway()) return fromPack<T>(path);
 
   const headers = new Headers(init?.headers);
   if (!headers.has("Content-Type") && init?.body) headers.set("Content-Type", "application/json");
   headers.set("Authorization", `Bearer ${authToken}`);
 
-  const res = await send(`${API_URL}${path}`, { ...init, headers });
+  let res: Response;
+  if (keepable) {
+    try {
+      res = await sendTimed(`${API_URL}${path}`, { ...init, headers });
+    } catch {
+      markAway();
+      return fromPack<T>(path);
+    }
+    if (res.status === 502 || res.status === 503 || res.status === 504) {
+      markAway();
+      return fromPack<T>(path);
+    }
+  } else {
+    res = await send(`${API_URL}${path}`, { ...init, headers });
+  }
 
   if (res.status === 401) {
     setToken(null);
@@ -116,6 +171,19 @@ export async function apiRequest<T>(path: string, init?: RequestInit): Promise<T
 
   const text = await res.text();
   return text ? (JSON.parse(text) as T) : (undefined as T);
+}
+
+/** A file from the server (a download), with the session attached. */
+export async function apiBlob(path: string): Promise<Blob> {
+  if (!authToken) throw new SessionExpiredError("Not signed in");
+  const headers = new Headers({ Authorization: `Bearer ${authToken}` });
+  const res = await send(`${API_URL}${path}`, { headers });
+  if (res.status === 401) {
+    setToken(null);
+    throw new SessionExpiredError((await readError(res)).message);
+  }
+  if (!res.ok) throw await readError(res);
+  return res.blob();
 }
 
 /**
@@ -158,13 +226,19 @@ export async function apiStream(
   }
 }
 
-/** The two public endpoints: no session yet, so they skip the token entirely. */
+/** A public read (no session yet), e.g. whether face sign-in is on. */
+export async function apiPublicGet<T>(path: string): Promise<T> {
+  const res = await send(`${API_URL}${path}`, { method: "GET" });
+  if (!res.ok) throw await readError(res);
+  return (await res.json()) as T;
+}
+
+/** The public endpoints: no session yet, so they skip the token entirely. */
 export async function apiPublic<T>(path: string, body: unknown): Promise<T> {
-  const res = await send(`${API_URL}${path}`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(body),
-  });
+  // Sign-in steps carry this phone's own name, so the server can tell a new phone from one it knows.
+  const headers: Record<string, string> = { "Content-Type": "application/json" };
+  if (path.startsWith("/api/auth/")) headers["X-Device-Id"] = deviceId();
+  const res = await send(`${API_URL}${path}`, { method: "POST", headers, body: JSON.stringify(body) });
   if (!res.ok) throw await readError(res);
   return (await res.json()) as T;
 }

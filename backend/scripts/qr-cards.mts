@@ -79,6 +79,8 @@ async function main() {
   const users = await prisma.user.findMany({
     where: {
       isActive: true,
+      // Students print their student code from Student QR codes; it is their one card.
+      kind: { not: "STUDENT" },
       ...(onlyRole ? { role: { key: onlyRole } } : {}),
       ...(onlyUser ? { username: onlyUser } : {}),
       ...(onlyMissing ? { qrCredentials: { none: { revokedAt: null } } } : {}),

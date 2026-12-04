@@ -33,7 +33,7 @@ export function TeacherTimetable() {
   }, [focused, focusDay, clearFocus]);
 
   if (!week) return (
-    <div className="tpage"><div className="tpage-in"><div className="t-empty"><b>Nothing published yet</b>Your week appears here the moment a timetable goes live.</div></div></div>
+    <div className="tpage"><div className="tpage-in"><div className="t-empty"><b>Nothing published yet</b></div></div></div>
   );
   const mine = mode === "mine";
   const section = week.sections.find((s) => s.id === sectionId) ?? week.sections[0];
@@ -52,9 +52,6 @@ export function TeacherTimetable() {
       <div className="tt-head">
         <div>
           <h1 className="pt">{mine ? "My week" : section?.name}</h1>
-          <p className="tlede">{mine
-            ? "Every class you teach this week, and any class you are covering."
-            : "The full week for one class, as its students see it."}</p>
         </div>
         <div className="seg" role="group" aria-label="Whose timetable">
           <button aria-pressed={mine} onClick={() => { setMode("mine"); setDay(today ?? "Monday"); }}>My week</button>
@@ -73,13 +70,13 @@ export function TeacherTimetable() {
         </div>
       )}
       {mine && !week.teacher
-        ? <div className="t-empty"><b>No classes for you here yet</b>Once a timetable includes you, your week appears here. “All classes” shows every class’s week now.</div>
+        ? <div className="t-empty"><b>No classes for you yet</b></div>
         : narrow
           ? <>
               <div className="daypick">
                 {week.grid.days.map((d) => (
                   <button key={d} aria-pressed={day === d} onClick={() => setDay(d)}>
-                    {d.slice(0, 3)}{d === today ? " · Today" : ""}{mine && covers.some((c) => c.date === dates.get(d)) && <i className="cvdot" aria-label="has cover" />}
+                    {d.slice(0, 3)}{d === today && <span className="dtoday"><span className="sr-only">, today</span></span>}{mine && covers.some((c) => c.date === dates.get(d)) && <i className="cvdot" aria-label="has cover" />}
                   </button>
                 ))}
               </div>

@@ -1,87 +1,49 @@
-import { teacherCodeFor, type TimetableConfig } from "@core";
+import { type TimetableConfig } from "@core";
 import { prisma } from "../db/client.js";
-import { hashPassword, defaultPasswordFor } from "../auth/password.js";
+import { hashPassword, oneTimePassword } from "../auth/password.js";
+import { createAccount } from "./accounts.js";
+import { linkKeys } from "./teacherKeys.js";
 
 /**
- * Every teacher in any timetable gets a teacher row and a login, so they show on
- * Users and can be given a QR card. The CS import only covers the teachers it
- * ships with; a teacher added or renamed later in a timetable's setup (say the
- * "English Dept" stand-in renamed to the person who actually takes the class)
- * would otherwise have no account at all.
- *
- * Runs after every setup save and at start. Safe to re-run: it only adds what is
- * missing and carries a new name over. A login someone has signed in with keeps
- * its username; nothing is switched back on or removed.
+ * A sign-in for every teacher the timetables name who is on the master list and
+ * has none yet, so they show on Users and can be given a QR card. Used by the
+ * CS import after it fills the master list. It never adds a teacher: the
+ * master list is changed only on purpose (Teachers, or the import), and a
+ * timetable that names someone not on it is refused when it is saved.
+ * The account starts on a password nobody knows: the office hands one over
+ * with "Reset password" (or a QR card) when the teacher first needs it.
  */
 export async function syncTeacherAccounts(): Promise<string[]> {
   const role = await prisma.role.findUnique({ where: { key: "teacher" } });
   if (!role) return [];
 
-  // The same teacher can sit in several timetables under different names; the
-  // timetable edited last says what they are called now.
-  const timetables = await prisma.timetable.findMany({ select: { config: true }, orderBy: { updatedAt: "asc" } });
-  const latest = new Map<string, { name: string; maxPerWeek?: number; maxPerDay?: number }>();
+  const timetables = await prisma.timetable.findMany({ select: { config: true } });
+  const keys = new Set<string>();
   for (const t of timetables) {
-    for (const teacher of (t.config as unknown as TimetableConfig | null)?.teachers ?? []) {
-      if (teacher?.id && teacher.name?.trim()) latest.set(teacher.id, { ...teacher, name: teacher.name.trim() });
-    }
+    for (const teacher of (t.config as unknown as TimetableConfig | null)?.teachers ?? []) if (teacher?.id) keys.add(teacher.id);
   }
+  const linked = await linkKeys([...keys]);
+  const teachers = await prisma.teacher.findMany({
+    where: { id: { in: [...new Set(linked.values())] }, account: null, status: "CURRENT" },
+    select: { id: true, name: true },
+    orderBy: { name: "asc" },
+  });
 
   const taken = new Set((await prisma.user.findMany({ select: { username: true } })).map((u) => u.username));
   const created: string[] = [];
-
-  for (const [id, t] of latest) {
-    const employeeCode = teacherCodeFor(id);
-    let row = await prisma.teacher.findUnique({ where: { employeeCode }, include: { userAccount: true } });
-    if (!row) {
-      row = await prisma.teacher.create({
-        data: {
-          employeeCode,
-          name: t.name,
-          designation: "FACULTY",
-          employmentType: "FULL_TIME",
-          maxPeriodsPerWeek: t.maxPerWeek || 24,
-          maxClassesPerDay: t.maxPerDay || 4,
-        },
-        include: { userAccount: true },
-      });
-    } else if (row.name !== t.name) {
-      await prisma.teacher.update({ where: { id: row.id }, data: { name: t.name } });
-      const account = row.userAccount;
-      if (account && account.name === row.name) {
-        // Nobody has signed in with it yet, so the login can follow the new name
-        // too: "englishdept" becomes "saanvi" once the stand-in is named.
-        const unused = !account.lastLoginAt && account.username.replace(/\d+$/, "") === usernameBase(row.name);
-        const data: { name: string; username?: string; passwordHash?: string } = { name: t.name };
-        if (unused && usernameBase(t.name) !== usernameBase(row.name)) {
-          taken.delete(account.username);
-          data.username = freeUsername(t.name, taken);
-          data.passwordHash = await hashPassword(defaultPasswordFor(data.username));
-          taken.add(data.username);
-        }
-        await prisma.user.update({ where: { id: account.id }, data });
-      }
-    }
-
-    if (!row.userAccount) {
-      const username = freeUsername(t.name, taken);
-      await prisma.user.create({
-        data: {
-          username,
-          name: t.name,
-          roleId: role.id,
-          teacherId: row.id,
-          passwordHash: await hashPassword(defaultPasswordFor(username)),
-        },
-      });
-      taken.add(username);
-      created.push(username);
-    }
+  for (const t of teachers) {
+    const username = freeUsername(t.name, taken);
+    await createAccount(
+      { username, name: t.name, roleId: role.id, passwordHash: await hashPassword(oneTimePassword()), owner: { kind: "TEACHER", teacherId: t.id } },
+      { id: true },
+    );
+    taken.add(username);
+    created.push(username);
   }
   return created;
 }
 
-/** "Ms. Saanvi" → saanvi; "MDC Dept" → mdcdept; a clash gets 2, 3, … on the end. */
+/** "Ms. Sanha" → sanha; "MDC Dept" → mdcdept; a clash gets 2, 3, … on the end. */
 function freeUsername(name: string, taken: Set<string>): string {
   const base = usernameBase(name);
   let username = base;

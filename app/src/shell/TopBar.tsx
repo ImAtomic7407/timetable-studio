@@ -5,6 +5,11 @@ import { ROUTE_TITLES, navLabel } from "./nav";
 import { Modal } from "../ui/Modal";
 import { GenerateModal } from "../features/timetables/GenerateModal";
 import { NotificationBell } from "./NotificationBell";
+import { OfficeSearch } from "./OfficeSearch";
+
+/** Pages that work on the open timetable. On a phone the bar keeps the timetable's
+ *  chip and buttons only here; elsewhere it holds just the page name and the bell. */
+const DRAFT_ROUTES = new Set<string>(["editor", "timetables", "conflicts", "rules", "variations"]);
 
 export function TopBar() {
   const {
@@ -24,7 +29,7 @@ export function TopBar() {
   const canGenerate = route === "editor" && permitted("timetable.manage") && activeTimetable?.status === "draft";
 
   return (
-    <header className="top">
+    <header className={`top${DRAFT_ROUTES.has(route) ? " on-draft" : ""}`}>
       <button
         className="icon-btn"
         onClick={toggleSidebarVisible}
@@ -38,9 +43,9 @@ export function TopBar() {
       <div className="top-title">
         <div className="page-title" title={title}>{title}</div>
       </div>
-      <div className="page-sub">{meta.sub}</div>
 
       <div className="top-right">
+        <OfficeSearch />
         <NotificationBell />
         {activeTimetable && (
           <button className="doc-chip" onClick={() => setRoute("timetables")} title="Open saved timetables">
@@ -56,7 +61,7 @@ export function TopBar() {
                 <Icon name="play" size={14} /> <span className="lbl">Generate</span>
               </button>
             )}
-            <button className="btn sm" onClick={() => { setName(""); setNote(""); setDraftOpen(true); }} title="New draft" aria-label="New draft">
+            <button className="btn sm new-draft" onClick={() => { setName(""); setNote(""); setDraftOpen(true); }} title="New draft" aria-label="New draft">
               <Icon name="plus" size={14} /> <span className="lbl">New draft</span>
             </button>
             <button className={`btn sm${canGenerate ? "" : " primary"}`} onClick={() => { setName(`${activeTimetable?.name ?? "Timetable"} — copy`); setNote(""); setSaveOpen(true); }} title="Finalize as…" aria-label="Finalize as…">

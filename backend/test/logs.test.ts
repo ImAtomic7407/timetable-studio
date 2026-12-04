@@ -1,8 +1,9 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import request from "supertest";
-import { prisma, resetDomain, authed } from "./helpers.js";
+import { prisma, resetDomain, authed, teacherFields, pw } from "./helpers.js";
 import { createApp } from "../src/http/server.js";
 import { recent, resetLogForTests, shape, HIDDEN, type LogEntry } from "../src/log/logger.js";
+import { account } from "./weekFixture.js";
 
 const app = createApp();
 beforeEach(async () => {
@@ -14,7 +15,7 @@ const roleId = async (key: string) => (await prisma.role.findUniqueOrThrow({ whe
 
 async function makeUser(devToken: string, username: string, key: string) {
   const res = await request(app).post("/api/users").set("Authorization", `Bearer ${devToken}`)
-    .send({ username, name: username, roleId: await roleId(key) });
+    .send({ username, name: username, password: pw(username), roleId: await roleId(key), ...(await teacherFields(key, username)) });
   expect(res.status, JSON.stringify(res.body)).toBe(201);
 }
 
@@ -45,20 +46,55 @@ describe("system log", () => {
     expect(ev("fn.ok").find((e) => e.span === call?.span)?.ms).toBeGreaterThanOrEqual(0);
   });
 
+  it("hides a person's contact details, notes and own-field answers, wherever they sit", () => {
+    const student = {
+      name: "Asha", rollNo: "26BCA235", phone: "9876500001", fatherPhone: "9876500002", motherPhone: "9876500003",
+      email: "asha@example.com", address: "12 Hill Road", bloodGroup: "B+",
+      fields: { hobby: "chess" }, values: [{ text: "allergic to nuts" }],
+    };
+    const out = JSON.stringify(shape({ students: [student], leave: { reason: "hospital visit", decisionNote: "get well" }, body: "private words", q: "98765" }));
+    for (const personal of ["9876500001", "9876500002", "9876500003", "asha@example.com", "12 Hill Road", "B+", "chess", "allergic", "hospital", "get well", "private words", "98765"]) {
+      expect(out).not.toContain(personal);
+    }
+    // What is needed to find a fault stays.
+    expect(out).toContain("26BCA235");
+  });
+
+  it("hides the caption a teacher writes under a file (it may name a student)", () => {
+    const out = JSON.stringify(shape({ files: [{ uploadId: "u1", caption: "Riya's answer, the model one" }], fileNames: ["a.pdf"] }));
+    expect(out).not.toContain("Riya");
+    expect(out).toContain("u1");
+    expect(out).toContain("a.pdf");
+  });
+
+  it("never writes what people message each other", async () => {
+    const teacher = await account("rohan", "teacher", "ROHAN");
+    const dev = await authed(app);
+    expect((await dev.post(`/api/messages/threads/${teacher.id}`).send({ body: "Your wife called, please ring home" })).status).toBe(201);
+    expect(JSON.stringify(recent(0))).not.toContain("ring home");
+  });
+
   it("never writes a password, token or card code anywhere in the log", async () => {
     const login = await request(app).post("/api/auth/login").send({ username: "dev", password: "dev123" });
     const token = login.body.token as string;
-    const card = await request(app).post("/api/auth/me/qr").set("Authorization", `Bearer ${token}`);
+    const as = (r: request.Test) => r.set("Authorization", `Bearer ${token}`);
+    expect((await as(request(app).post("/api/auth/me/password")).send({ current: "dev123", next: "dev-own-choice" })).status).toBe(204);
+    const card = await as(request(app).post("/api/auth/me/qr"));
     expect(card.status).toBe(200);
     await request(app).post("/api/auth/qr-login").send({ code: card.body.cardCode });
     await request(app).post("/api/auth/qr-login").send({ code: card.body.payload });
+    // One-time passwords: a new account's and a reset's.
+    const made = await as(request(app).post("/api/users")).send({ username: "clerk", name: "Clerk", roleId: (await prisma.role.findUniqueOrThrow({ where: { key: "registrar" } })).id });
+    const reset = await as(request(app).post(`/api/users/${made.body.id}/reset-password`));
+    expect(made.body.firstPassword && reset.body.password).toBeTruthy();
 
     const all = JSON.stringify(recent(0));
-    for (const secret of ["dev123", token, card.body.payload, card.body.cardCode, card.body.cardCode.replace(/-/g, "")]) {
+    for (const secret of ["dev123", "dev-own-choice", made.body.firstPassword, reset.body.password, token, card.body.payload, card.body.cardCode, card.body.cardCode.replace(/-/g, "")]) {
       expect(all).not.toContain(secret);
     }
     const loginCall = recent(0).find((e) => e.ev === "fn.call" && e.fn === "login");
-    expect(loginCall?.data).toEqual(["dev", HIDDEN]);
+    // Password and the device hash (the 3rd argument) are both hidden.
+    expect(loginCall?.data).toEqual(["dev", HIDDEN, HIDDEN]);
   });
 
   it("logs a refusal as a warning with the reason, and hands the caller a reference", async () => {
@@ -72,7 +108,7 @@ describe("system log", () => {
   it("is readable by the developer only, and can't be given to any other role", async () => {
     const dev = await authed(app);
     await makeUser(dev.token, "reg", "registrar");
-    const reg = await authed(app, "reg", "reg123");
+    const reg = await authed(app, "reg", pw("reg"));
 
     expect((await reg.get("/api/logs")).status).toBe(403);
     const mine = await dev.get("/api/logs");
@@ -104,14 +140,14 @@ describe("shape()", () => {
     cyclic.self = cyclic;
     const out = shape({
       passwordHash: "abc", token: "t", mustChangePassword: true, name: "Sara",
-      list: Array.from({ length: 30 }, (_, i) => i), text: "a".repeat(1000), cyclic,
+      list: Array.from({ length: 30 }, (_, i) => i), long: "a".repeat(1000), cyclic,
     }) as Record<string, unknown>;
     expect(out.passwordHash).toBe(HIDDEN);
     expect(out.token).toBe(HIDDEN);
     expect(out.mustChangePassword).toBe(true);
     expect(out.name).toBe("Sara");
     expect((out.list as unknown[]).at(-1)).toBe("… 18 more (30 in all)");
-    expect(String(out.text)).toMatch(/…\(\+600 chars\)$/);
+    expect(String(out.long)).toMatch(/…\(\+600 chars\)$/);
     expect((out.cyclic as Record<string, unknown>).self).toBe("<circular>");
   });
 });

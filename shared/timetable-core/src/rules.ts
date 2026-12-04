@@ -11,6 +11,7 @@ export const DEFAULT_RULES: Rule[] = [
   // ---- walls: refused outright, whatever it costs elsewhere ----
   {
     id: "teacher-clash",
+    special: true,
     name: "One teacher cannot be in two classes at once",
     weight: 100,
     params: {},
@@ -19,6 +20,7 @@ export const DEFAULT_RULES: Rule[] = [
   },
   {
     id: "room-clash",
+    special: true,
     name: "One room cannot hold two classes at once",
     weight: 100,
     params: {},
@@ -217,6 +219,11 @@ const periodsOfDay = (c: EvaluationContext, day: Day, taught: Map<number, CellKe
   return g.periods.map((p) => p.n).filter((n) => c.sections.some((s) => slotExists(g, s.year, day, n)));
 };
 
+/** Marked special; a rule saved before the mark existed takes its default. */
+export const ruleIsSpecial = (rule: Pick<Rule, "id" | "special">): boolean =>
+  rule.special ?? DEFAULT_RULES.find((r) => r.id === rule.id)?.special ?? false;
+const isSpecial = (c: EvaluationContext, id: string) => ruleIsSpecial(c.rules[id] ?? { id });
+
 const push = (out: Violation[], c: EvaluationContext, ruleId: string, message: string, keys: CellKey[]) =>
   out.push({
     ruleId,
@@ -225,6 +232,7 @@ const push = (out: Violation[], c: EvaluationContext, ruleId: string, message: s
     severity: severityOf(wt(c, ruleId)),
     message,
     cellKeys: keys,
+    ...(isSpecial(c, ruleId) ? { special: true } : {}),
   });
 
 const sameClass = (a: Cell, b: Cell) =>

@@ -161,10 +161,6 @@ export function LogsPage() {
   return (
     <div className="page scroll logs">
       <h1>System log</h1>
-      <p className="lede">
-        Everything the server does, as it happens: each request, the steps it ran and the data it read or changed.
-        Only the developer account sees this page. Passwords, sign-in tokens and card codes are never recorded.
-      </p>
 
       <div className="logs-bar">
         <span className={`logs-link ${link}`} role="status">

@@ -1,6 +1,7 @@
 import { useStore } from "../../store/store";
 import { WeekTable, type WeekSlot } from "../../ui/WeekTable";
 import { cellKey, slotExists, teacherCodeFor, type Day, type Period } from "../../domain/types";
+import { printPage } from "../../native/files";
 
 /**
  * A teacher's own week, taken from whatever is published. There is nothing to
@@ -78,7 +79,7 @@ export function MyWeekPage() {
             {subjects.size === 1 ? "" : "s"} · live in {activeTimetable.name}
           </p>
         </div>
-        <button className="btn sm" onClick={() => window.print()}>Print</button>
+        <button className="btn sm" onClick={() => void printPage()}>Print</button>
       </div>
 
       <WeekTable grid={grid} at={at} exists={exists} />

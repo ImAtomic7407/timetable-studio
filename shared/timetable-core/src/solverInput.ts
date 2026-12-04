@@ -36,6 +36,8 @@ export type SolverClass = {
   preferredPeriods: number[];
   avoidPeriods: number[];
   combinedWithSectionId: string | null;
+  /** Labs this class may use; null means any lab, an empty list means none. */
+  labRoomIds: string[] | null;
 };
 
 export type SolverLockedPlacement = {
@@ -96,11 +98,24 @@ export const buildSolverInput = (
   opts: { timeLimitSeconds?: number; seed?: number; workers?: number } = {}
 ) => buildSolverInputV2(config, cells, opts);
 
+/** The setup without the streams switched off: their classes and subjects are dropped. */
+export function activeConfig(config: TimetableConfig): TimetableConfig {
+  const off = new Set((config.streams ?? []).filter((s) => s.enabled === false).map((s) => s.name));
+  if (off.size === 0) return config;
+  const keep = new Set(config.sections.filter((s) => !off.has(s.program)).map((s) => s.id));
+  return {
+    ...config,
+    sections: config.sections.filter((s) => keep.has(s.id)),
+    batchSubjects: config.batchSubjects.filter((b) => keep.has(b.sectionId)),
+  };
+}
+
 export function buildSolverInputV2(
-  config: TimetableConfig,
+  fullConfig: TimetableConfig,
   cells: Record<string, Cell>,
   opts: { timeLimitSeconds?: number; seed?: number; workers?: number } = {}
 ): SolverInputV2 {
+  const config = activeConfig(fullConfig);
   const grid = config.grid || loadCsSchoolConfig().grid;
 
   // 1. Global slot list
@@ -161,6 +176,14 @@ export function buildSolverInputV2(
   const subjectsMap = new Map(config.subjects.map((s) => [s.id, s]));
   const classes: SolverClass[] = [];
 
+  // A lab with a program belongs to that program; a lab with none is open to everyone. A program's loose lab classes may use its
+  // own labs and the open ones, so one stream never takes another's lab.
+  const sectionProgram = new Map(config.sections.map((s) => [s.id, s.program]));
+  const labRooms = new Set(config.rooms.filter((r) => r.kind === "lab").map((r) => r.id));
+  const labOwner = new Map<string, string>();
+  for (const r of config.rooms) if (r.kind === "lab" && r.program) labOwner.set(r.id, r.program);
+  const labsFor = (program: string): string[] | null => labOwner.size === 0 ? null : [...labRooms].filter((id) => !labOwner.has(id) || labOwner.get(id) === program);
+
   for (const bs of config.batchSubjects) {
     if (bs.weeklyCount <= 0) continue;
     const sub = subjectsMap.get(bs.subjectId);
@@ -183,6 +206,7 @@ export function buildSolverInputV2(
       preferredPeriods: bs.preferredPeriods ?? [],
       avoidPeriods: bs.avoidPeriods ?? [],
       combinedWithSectionId: bs.combinedWithSectionId ?? null,
+      labRoomIds: kind === "lab" && !bs.roomId ? labsFor(sectionProgram.get(bs.sectionId) ?? "") : null,
     });
   }
 

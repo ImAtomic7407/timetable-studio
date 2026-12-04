@@ -1,10 +1,11 @@
 import { prisma } from "../src/db/client.js";
+import { createAccount } from "../src/services/accounts.js";
 import { hashPassword } from "../src/auth/password.js";
 import { syncTeacherAccounts } from "../src/services/teacherAccounts.js";
 import { loadCsSchoolConfig, teacherCodeFor, fixedCells } from "../../shared/timetable-core/src/index.js";
 
 function usernameFor(id: string, name: string): string {
-  if (id === "dr-pranav-v") return "pranavn";
+  if (id === "dr-pranav-v") return "pranavv";
   if (id === "new-teacher-01") return "newteacher01";
   if (id === "fr-joseph") return "joseph";
   const stripped = id.replace(/^(dr|mr|mrs|ms|fr|sr|prof)-/, "");
@@ -50,14 +51,10 @@ export async function importCsSchool() {
     where: { username: "registrar" },
   });
   if (!existingRegistrar) {
-    await prisma.user.create({
-      data: {
-        username: "registrar",
-        name: "Registrar",
-        roleId: registrarRole.id,
-        passwordHash: await hashPassword("registrar123"),
-      },
-    });
+    await createAccount(
+      { username: "registrar", name: "Registrar", roleId: registrarRole.id, passwordHash: await hashPassword("registrar123"), owner: { kind: "STAFF", designation: "Registrar" } },
+      { id: true },
+    );
     console.log("  created registrar / registrar123");
   }
 
@@ -70,7 +67,7 @@ export async function importCsSchool() {
     const code = teacherCodeFor(t.id);
     const existingTeacher = await prisma.teacher.findUnique({
       where: { employeeCode: code },
-      include: { userAccount: true },
+      include: { account: true },
     });
 
     let teacherId = existingTeacher?.id;
@@ -90,14 +87,15 @@ export async function importCsSchool() {
       console.log(`  upserted teacher row for ${t.name} (${code})`);
     }
 
-    if (existingTeacher && !existingTeacher.userAccount) {
+    if (existingTeacher && !existingTeacher.account) {
       teacherId = existingTeacher.id;
     }
 
+    // The timetable's id for this teacher points at the row; a link made earlier (a merge, a pick) is kept.
+    if (teacherId) await prisma.teacherKey.upsert({ where: { key: t.id }, create: { key: t.id, teacherId }, update: {} });
+
     // Check user account for this teacher
-    const userForTeacher = await prisma.user.findFirst({
-      where: { teacherId },
-    });
+    const userForTeacher = teacherId ? await prisma.teacherAccount.findUnique({ where: { teacherId } }) : null;
 
     if (!userForTeacher && teacherId) {
       const uname = usernameFor(t.id, t.name);
@@ -106,15 +104,10 @@ export async function importCsSchool() {
         targetUname = `${uname}_cs`;
       }
 
-      await prisma.user.create({
-        data: {
-          username: targetUname,
-          name: t.name,
-          roleId: teacherRole.id,
-          teacherId,
-          passwordHash: await hashPassword(`${targetUname}123`),
-        },
-      });
+      await createAccount(
+        { username: targetUname, name: t.name, roleId: teacherRole.id, passwordHash: await hashPassword(`${targetUname}123`), owner: { kind: "TEACHER", teacherId } },
+        { id: true },
+      );
       takenUsernames.add(targetUname);
       console.log(`  created teacher user: ${targetUname} / ${targetUname}123`);
     }

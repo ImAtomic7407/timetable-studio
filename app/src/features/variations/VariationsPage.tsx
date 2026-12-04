@@ -131,10 +131,7 @@ export function VariationsPage() {
   return (
     <div className="page scroll">
       <PageName route="variations" />
-      <p className="lede">
-        Change one part of <strong>{activeTimetable.name}</strong> without touching the rest.
-        Pick what is allowed to move; every other period stays exactly where it is.
-      </p>
+      <p className="lede">Change one part of <strong>{activeTimetable.name}</strong>; the rest stays put.</p>
 
       <div className="section-head">
         <h2>1 · What may move</h2>

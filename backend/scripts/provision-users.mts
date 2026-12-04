@@ -10,6 +10,7 @@
  *   npm run users:provision
  */
 import { prisma } from "../src/db/client.js";
+import { createAccount } from "../src/services/accounts.js";
 import { defaultPasswordFor, hashPassword } from "../src/auth/password.js";
 
 /**
@@ -47,35 +48,26 @@ async function main() {
 
   // The registrar is a standing account with no teacher behind it.
   if (!taken.has("registrar")) {
-    await prisma.user.create({
-      data: {
-        username: "registrar",
-        name: "Registrar",
-        roleId: registrarRole.id,
-        passwordHash: await hashPassword(defaultPasswordFor("registrar")),
-      },
-    });
+    await createAccount(
+      { username: "registrar", name: "Registrar", roleId: registrarRole.id, passwordHash: await hashPassword(defaultPasswordFor("registrar")), owner: { kind: "STAFF", designation: "Registrar" } },
+      { id: true },
+    );
     taken.add("registrar");
     created++;
     console.log("  created registrar / registrar123");
   }
 
   const teachers = await prisma.teacher.findMany({
-    where: { userAccount: null },
+    where: { account: null },
     orderBy: { name: "asc" },
   });
 
   for (const t of teachers) {
     const username = await uniqueUsername(usernameFor(t.employeeCode, t.name), taken);
-    await prisma.user.create({
-      data: {
-        username,
-        name: t.name,
-        roleId: teacherRole.id,
-        teacherId: t.id,
-        passwordHash: await hashPassword(defaultPasswordFor(username)),
-      },
-    });
+    await createAccount(
+      { username, name: t.name, roleId: teacherRole.id, passwordHash: await hashPassword(defaultPasswordFor(username)), owner: { kind: "TEACHER", teacherId: t.id } },
+      { id: true },
+    );
     taken.add(username);
     created++;
     console.log(`  created ${username} / ${defaultPasswordFor(username)}  (${t.name})`);

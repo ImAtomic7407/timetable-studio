@@ -33,11 +33,12 @@
  *   auto-runs at the end of `prisma migrate reset`.
  */
 
-import { PrismaClient, DayOfWeek } from "@prisma/client";
-import { PERMISSIONS, DEFAULT_ROLES } from "../src/auth/permissions.js";
+import { DayOfWeek } from "@prisma/client";
+import { newPrismaClient } from "../src/db/connect.js";
+import { PERMISSIONS, DEFAULT_ROLES, SEED_GRANTS } from "../src/auth/permissions.js";
 import { hashPassword, defaultPasswordFor } from "../src/auth/password.js";
 
-const prisma = new PrismaClient();
+const prisma = newPrismaClient();
 
 // -----------------------------------------------------------------------------
 // Rule catalog — the constraint TYPES this project's solver will implement.
@@ -495,7 +496,7 @@ async function seedRoles(): Promise<void> {
     if (!existing) {
       await prisma.role.create({
         data: {
-          key: r.key, name: r.name, description: r.description, isSystem: r.isSystem,
+          key: r.key, name: r.name, description: r.description, isSystem: r.isSystem, forKind: r.forKind ?? null,
           permissions: { create: r.permissions.map((permissionKey) => ({ permissionKey })) },
         },
       });
@@ -505,7 +506,7 @@ async function seedRoles(): Promise<void> {
       // non-system default roles keep whatever an admin has tuned.
       await prisma.role.update({
         where: { key: r.key },
-        data: { name: r.name, description: r.description, isSystem: r.isSystem },
+        data: { name: r.name, description: r.description, isSystem: r.isSystem, forKind: r.forKind ?? null },
       });
       if (r.isSystem) {
         await prisma.rolePermission.deleteMany({ where: { roleId: existing.id } });
@@ -526,10 +527,26 @@ async function seedRoles(): Promise<void> {
       }
     }
   }
+  // One-time grants to a role that already exists: applied once, marked in the
+  // audit log, never again, so an admin who later takes one away is respected.
+  for (const g of SEED_GRANTS) {
+    const done = await prisma.auditLog.findFirst({ where: { action: "seed.grant", targetId: g.id }, select: { id: true } });
+    if (done) continue;
+    const role = await prisma.role.findUnique({ where: { key: g.roleKey }, select: { id: true } });
+    if (role) {
+      await prisma.rolePermission.createMany({
+        data: g.permissions.map((permissionKey) => ({ roleId: role.id, permissionKey })),
+        skipDuplicates: true,
+      });
+    }
+    await prisma.auditLog.create({ data: { action: "seed.grant", targetType: "grant", targetId: g.id, detail: { role: g.roleKey, permissions: g.permissions } } });
+    console.log(`  one-time grant ${g.id} applied`);
+  }
   console.log(`  seeded ${DEFAULT_ROLES.length} default roles (dev/registrar/teacher)`);
 }
 
 import { issueQr } from "../src/services/qr.js";
+import { createAccount } from "../src/services/accounts.js";
 
 async function seedBootstrapAdmin(): Promise<void> {
   const userCount = await prisma.user.count();
@@ -539,14 +556,10 @@ async function seedBootstrapAdmin(): Promise<void> {
   }
   const devRole = await prisma.role.findUniqueOrThrow({ where: { key: "dev" } });
   const username = "dev";
-  const user = await prisma.user.create({
-    data: {
-      username,
-      name: "Developer",
-      roleId: devRole.id,
-      passwordHash: await hashPassword(defaultPasswordFor(username)),
-    },
-  });
+  const user = await createAccount(
+    { username, name: "Developer", roleId: devRole.id, passwordHash: await hashPassword(defaultPasswordFor(username)), owner: { kind: "STAFF", designation: "Developer" } },
+    { id: true },
+  );
   const qrRes = await issueQr(user.id);
   console.log(`  created bootstrap admin: ${username} / ${defaultPasswordFor(username)} | QR: ${qrRes.payload}`);
 }

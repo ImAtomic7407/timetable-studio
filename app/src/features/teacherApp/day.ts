@@ -152,10 +152,14 @@ export function stateLine(list: Item[], now: number) {
   if (run && run.kind === "lunch") return { live: false, text: `Lunch · next class at ${nx?.start}` };
   return { live: false, text: `Free now · next class at ${nx?.start}` };
 }
-export function labelFor(it: Item, now: number) {
+/**
+ * The word on a card. A finished class says "Taught" only when its attendance was taken
+ * (`taught`); the clock alone shows only that it ended, not that anyone was there.
+ */
+export function labelFor(it: Item, now: number, taught = false) {
   const st = statusOf(it, now);
   if (st === "now") return it.kind === "class" ? `Now · ${it.e - now} min left` : it.kind === "lunch" ? "Lunch now" : `Free now · till ${it.end}`;
-  if (st === "past") return it.kind === "class" ? "Taught" : "Done";
+  if (st === "past") return it.kind === "class" ? (taught ? "Taught" : "Ended") : "Done";
   const mins = it.s - now;
   return mins <= 60 ? `Starts in ${mins} min` : `Starts at ${it.start}`;
 }

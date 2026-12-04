@@ -2,7 +2,19 @@ import { useState, useRef, useEffect, useCallback } from "react";
 import { useStore } from "../../store/store";
 import { Icon } from "../../ui/Icon";
 import { useQrScanner } from "./useQrScanner";
+import { CameraSwitch } from "./CameraSwitch";
+import { BrandLoop } from "./BrandLoop";
+import { FaceSignInPanel } from "../face/FaceSignInPanel";
+import { onThisComputer } from "../face/computer";
+import { loadEngine, modelsCached } from "../face/faceEngine";
+import { listDevices } from "../face/deviceKey";
+import { getAuthPort, isBackendDomain } from "../../data/domains/registry";
 import type { User } from "../../domain/types";
+import { looksLikeCard } from "./cardText";
+import { BirthStep, UnlockStep } from "./BirthStep";
+import { vaultOwner } from "../../native/vault";
+import { keepsCopy } from "../../native/platform";
+import { nextSignInStep, switchLinksShown, unlockAtOnce } from "../../native/phoneVault";
 
 type QrState =
   | { stage: "idle" }
@@ -11,13 +23,56 @@ type QrState =
   | { stage: "identified"; user: User }
   | { stage: "error"; message: string };
 
+/**
+ * On a computer already set up for face sign-in, start the face reader while the
+ * page is being read, so pressing "face" scans at once. Only from this browser's
+ * own copy of the models: a first visit never starts the big download by itself.
+ */
+async function warmFaceReader() {
+  try {
+    if ((await listDevices()).length && (await modelsCached())) await loadEngine();
+  } catch {
+    // The scan loads it again when asked, and says what went wrong then.
+  }
+}
+
 export function SignIn() {
-  const { signIn, signInWithQr } = useStore();
-  const [username, setUsername] = useState("dev");
+  const { signIn, signInWithQr, confirmBirth, unlockOnPhone } = useStore();
+  const [username, setUsername] = useState("");
+  // A new phone: the server holds the sign-in until the date of birth is given.
+  const [birth, setBirth] = useState<{ challenge: string; name: string } | null>(null);
+  // The phone's own saved sign-in, offered only when the sign-in just tried could not reach the college.
+  const [owner, setOwner] = useState<Awaited<ReturnType<typeof vaultOwner>>>(null);
+  const [unlockOpen, setUnlockOpen] = useState(false);
+  const [unlockError, setUnlockError] = useState("");
+  const [scanned, setScanned] = useState<string | null>(null);
+  // Which door the saved sign-in is opened by: the way the person just tried.
+  const [unlockBy, setUnlockBy] = useState<"password" | "card">("password");
+  useEffect(() => {
+    if (!keepsCopy()) return;
+    void vaultOwner().then(setOwner, () => {});
+  }, []);
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [qrMode, setQrMode] = useState(false);
+
+  // Face sign-in is offered on computers and laptops only, and only when the server has it on.
+  const [faceMode, setFaceMode] = useState(false);
+  const [face, setFace] = useState<{ modelVersion: string } | null>(null);
+  useEffect(() => {
+    if (!onThisComputer() || !isBackendDomain("auth")) return;
+    let live = true;
+    getAuthPort().faceInfo().then(
+      (info) => {
+        if (!live || !info.available) return;
+        setFace({ modelVersion: info.modelVersion });
+        void warmFaceReader();
+      },
+      () => {},
+    );
+    return () => { live = false; };
+  }, []);
 
   const [qrState, setQrState] = useState<QrState>({ stage: "idle" });
   const [manualCode, setManualCode] = useState("");
@@ -35,25 +90,40 @@ export function SignIn() {
       } catch (err) {
         // A throw here used to leave the panel on "Verifying…" with the scanner
         // still latched, which reads as the reader having died.
-        res = { ok: false, error: err instanceof Error ? err.message : "Could not reach the server" };
+        res = { ok: false, birth: undefined, unreachable: undefined, error: err instanceof Error ? err.message : "Could not reach the server" };
       }
       if (res.ok && res.user) {
         setQrState({ stage: "identified", user: res.user });
         // Hold for ~450ms so recognition is felt
         await new Promise((r) => setTimeout(r, 450));
       } else {
-        setQrState({ stage: "error", message: res.error || "That code was not recognised" });
-        setTimeout(() => {
+        const next = nextSignInStep(res, owner, { method: "card", code });
+        if (next.step === "birth") {
+          // A new phone: the card was good; the date of birth comes next.
           setQrState({ stage: "idle" });
-          // Without this the scanner stays latched and never reads another card.
-          resumeRef.current?.();
-        }, 2000);
+          setQrMode(false);
+          setBirth(next.birth);
+        } else if (next.step === "unlock") {
+          // The card owner's phone: the scanned code opens the saved sign-in with the date of birth.
+          setQrState({ stage: "idle" });
+          setQrMode(false);
+          setScanned(code);
+          setUnlockBy("card");
+          setUnlockOpen(true);
+        } else {
+          setQrState({ stage: "error", message: next.step === "error" ? next.message : "That code was not recognised" });
+          setTimeout(() => {
+            setQrState({ stage: "idle" });
+            // Without this the scanner stays latched and never reads another card.
+            resumeRef.current?.();
+          }, 2000);
+        }
       }
     },
-    [signInWithQr]
+    [signInWithQr, owner]
   );
 
-  const { videoRef, status: cameraStatus, errorMessage: cameraError, startCamera, stopCamera, resume } =
+  const { videoRef, status: cameraStatus, errorMessage: cameraError, startCamera, stopCamera, resume, canSwitch, switching, switchCamera } =
     useQrScanner(processQrCode, qrMode);
 
   // Opening the panel is the request to scan — don't make them press a button first.
@@ -112,7 +182,7 @@ export function SignIn() {
     keyTimerRef.current = setTimeout(() => {
       const clean = val.trim();
       e.target.value = "";
-      if (clean.startsWith("CTS")) {
+      if (looksLikeCard(clean)) {
         processQrCode(clean);
       }
     }, 120);
@@ -123,7 +193,37 @@ export function SignIn() {
     setBusy(true);
     setError("");
     const res = await signIn(username, password);
-    if (!res.ok) setError(res.error ?? "Could not sign in");
+    const next = nextSignInStep(res, owner, { method: "password", username });
+    if (next.step === "birth") setBirth(next.birth);
+    else if (next.step === "unlock") {
+      setUnlockBy("password");
+      setUnlockOpen(true);
+      if (unlockAtOnce(owner, "password")) { await submitUnlock(password, null, "password"); return; }
+    } else if (next.step === "error") setError(next.message);
+    setBusy(false);
+  };
+
+  const submitBirth = async (date: string) => {
+    if (!birth) return;
+    setBusy(true);
+    setError("");
+    const res = await confirmBirth(birth.challenge, date);
+    if (!res.ok) {
+      // The held sign-in is used up whatever the answer: start again from the top.
+      setBirth(null);
+      setError(res.error || "Invalid username or password");
+    }
+    setBusy(false);
+  };
+
+  const submitUnlock = async (secret: string, birthDate: string | null, by: "password" | "card" = unlockBy) => {
+    setBusy(true);
+    setUnlockError("");
+    const res = await unlockOnPhone(secret, birthDate, by);
+    if (!res.ok) {
+      setUnlockError(res.error);
+      if (res.wiped) { setOwner(null); setUnlockOpen(false); setScanned(null); }
+    }
     setBusy(false);
   };
 
@@ -134,161 +234,189 @@ export function SignIn() {
     }
   };
 
+  const showSwitch = switchLinksShown({ birth: !!birth, unlock: unlockOpen && !!owner });
+
   return (
-    <div className="signin">
-      <div className="signin-card">
-        <span className="crest" style={{ width: 34, height: 34, fontSize: 15 }}>T</span>
-        <h1>Timetable Studio</h1>
-        <p className="lede">Sign in and the system opens on what your role is responsible for.</p>
+    <div className="signin" data-ui-app="signin" data-ui-place="login">
+      <BrandLoop />
+      <div className="signin-form">
+        <div className="signin-card">
+          <h1>Sign in</h1>
 
-        {error && <div className="err">{error}</div>}
+          {error && <div className="err">{error}</div>}
 
-        {!qrMode ? (
-          <form onSubmit={submitPassword}>
-            <label className="field">
-              <span>Username</span>
-              <input autoFocus value={username} onChange={(e) => setUsername(e.target.value)} autoComplete="username" />
-            </label>
-            <label className="field">
-              <span>Password</span>
-              <input type="password" value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="current-password" />
-            </label>
-            <button className="btn primary" style={{ width: "100%", justifyContent: "center" }} disabled={busy}>
-              {busy ? "Checking…" : "Sign in"}
-            </button>
-          </form>
-        ) : (
-          <div className="qr-panel" aria-live="polite">
-            <input
-              ref={hiddenInputRef}
-              className="qr-hidden-input"
-              aria-hidden="true"
-              onChange={handleHiddenInputChange}
-              onKeyDown={(e) => {
-                if (e.key === "Enter" && hiddenInputRef.current) {
-                  const val = hiddenInputRef.current.value.trim();
-                  hiddenInputRef.current.value = "";
-                  if (val) processQrCode(val);
-                }
-              }}
+          {birth ? (
+            <BirthStep name={birth.name} busy={busy} onSubmit={(d) => void submitBirth(d)} onBack={() => { setBirth(null); setError(""); }} />
+          ) : unlockOpen && owner ? (
+            <UnlockStep
+              name={owner.name} usesCard={unlockBy === "card"} needsDate={owner.kind === "student"} initial={unlockBy === "card" ? scanned ?? "" : password}
+              busy={busy} error={unlockError} onSubmit={(s, d) => void submitUnlock(s, d)}
+              onScan={unlockBy === "card" ? () => { setUnlockOpen(false); setQrMode(true); } : undefined}
             />
-
-            <div className={`qr-target stage-${qrState.stage}`}>
-              {/* The video stays mounted whatever the status: the stream is attached
-                  to this element, and unmounting it is what used to leave the box
-                  blank with the camera running. */}
-              <video
-                ref={videoRef}
-                className="qr-video"
-                playsInline
-                muted
-                autoPlay
-                data-live={cameraStatus === "active"}
+          ) : faceMode && face ? (
+            <FaceSignInPanel modelVersion={face.modelVersion} onUsePassword={() => setFaceMode(false)} />
+          ) : !qrMode ? (
+            <form onSubmit={submitPassword}>
+              <label className="field">
+                <span>Username</span>
+                <input autoFocus value={username} onChange={(e) => setUsername(e.target.value)} autoComplete="username" />
+              </label>
+              <label className="field">
+                <span>Password</span>
+                <input type="password" value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="current-password" />
+              </label>
+              <button className="btn primary" style={{ width: "100%", justifyContent: "center" }} disabled={busy}>
+                {busy ? "Checking…" : "Sign in"}
+              </button>
+            </form>
+          ) : (
+            <div className="qr-panel" aria-live="polite">
+              <input
+                ref={hiddenInputRef}
+                className="qr-hidden-input"
+                aria-hidden="true"
+                onChange={handleHiddenInputChange}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter" && hiddenInputRef.current) {
+                    const val = hiddenInputRef.current.value.trim();
+                    hiddenInputRef.current.value = "";
+                    if (val) processQrCode(val);
+                  }
+                }}
               />
-              {cameraStatus === "active" ? (
-                <div className="qr-reticle" />
-              ) : (
-                <div className="qr-placeholder">
-                  <div className="qr-ring" />
-                  <Icon name="grid" size={32} />
-                </div>
-              )}
-            </div>
 
-            <div className="qr-status-area">
-              {qrState.stage === "idle" && (
-                <div className="qr-status-msg">
-                  {cameraStatus === "active"
-                    ? hintLevel === 0
-                      ? "Hold the code inside the frame — any angle is fine"
-                      : hintLevel === 1
-                        ? "Still looking. Move it a little further back, an arm's length or so, and hold it still."
-                        : "Try turning the card away from the light, or type the code printed under it."
-                    : cameraStatus === "starting"
-                      ? "Starting the camera…"
-                      : "Ready for your code."}
-                </div>
-              )}
-              {qrState.stage === "reading" && <div className="qr-status-msg">Reading code…</div>}
-              {qrState.stage === "verifying" && <div className="qr-status-msg">Verifying code…</div>}
-              {qrState.stage === "identified" && (
-                <div className="qr-identified">
-                  <div className="name">Welcome back, {qrState.user.name}</div>
-                  <span className="pill mono uppercase">{qrState.user.role}</span>
-                </div>
-              )}
-              {qrState.stage === "error" && <div className="qr-error">{qrState.message}</div>}
-            </div>
+              <div className={`qr-target stage-${qrState.stage}`}>
+                {/* The video stays mounted whatever the status: the stream is attached
+                    to this element, and unmounting it is what used to leave the box
+                    blank with the camera running. */}
+                <video
+                  ref={videoRef}
+                  className="qr-video"
+                  playsInline
+                  muted
+                  autoPlay
+                  data-live={cameraStatus === "active"}
+                />
+                {cameraStatus === "active" ? (
+                  <div className="qr-reticle" />
+                ) : (
+                  <div className="qr-placeholder">
+                    <div className="qr-ring" />
+                    <Icon name="grid" size={32} />
+                  </div>
+                )}
+                <CameraSwitch over status={cameraStatus} canSwitch={canSwitch} switching={switching} onSwitch={() => void switchCamera()} />
+              </div>
 
-            {cameraStatus !== "active" && (
-              <div className="qr-camera-controls">
+              <div className="qr-status-area">
+                {qrState.stage === "idle" && (
+                  <div className="qr-status-msg">
+                    {cameraStatus === "active"
+                      ? hintLevel === 0
+                        ? "Hold the code inside the frame — any angle is fine"
+                        : hintLevel === 1
+                          ? "Still looking. Move it a little further back, an arm's length or so, and hold it still."
+                          : "Try turning the card away from the light, or type the code printed under it."
+                      : cameraStatus === "starting"
+                        ? "Starting the camera…"
+                        : "Ready for your code."}
+                  </div>
+                )}
+                {qrState.stage === "reading" && <div className="qr-status-msg">Reading code…</div>}
+                {qrState.stage === "verifying" && <div className="qr-status-msg">Verifying code…</div>}
+                {qrState.stage === "identified" && (
+                  <div className="qr-identified">
+                    <div className="name">Welcome back, {qrState.user.name}</div>
+                    <span className="pill mono uppercase">{qrState.user.role}</span>
+                  </div>
+                )}
+                {qrState.stage === "error" && <div className="qr-error">{qrState.message}</div>}
+              </div>
+
+              {cameraStatus !== "active" && (
+                <div className="qr-camera-controls">
+                  <button
+                    type="button"
+                    className="btn sm ghost"
+                    onClick={startCamera}
+                    disabled={cameraStatus === "starting"}
+                  >
+                    <Icon name="eye" size={14} />{" "}
+                    {cameraStatus === "starting"
+                      ? "Starting camera…"
+                      : cameraStatus === "off"
+                        ? "Start camera"
+                        : "Try the camera again"}
+                  </button>
+
+                  {cameraError && <div className="qr-camera-err">{cameraError}</div>}
+                </div>
+              )}
+
+              <div className="qr-manual-section">
                 <button
                   type="button"
-                  className="btn sm ghost"
-                  onClick={startCamera}
-                  disabled={cameraStatus === "starting"}
+                  className="btn link sm"
+                  onClick={() => setShowManual(!showManual)}
                 >
-                  <Icon name="eye" size={14} />{" "}
-                  {cameraStatus === "starting"
-                    ? "Starting camera…"
-                    : cameraStatus === "off"
-                      ? "Start camera"
-                      : "Try the camera again"}
+                  {showManual ? "Hide" : "No camera? Type the code on your card"}
                 </button>
-
-                {cameraError && <div className="qr-camera-err">{cameraError}</div>}
+                {showManual && (
+                  <form onSubmit={handleManualSubmit} className="qr-manual-form">
+                    <label className="field">
+                      <span>Code on your card</span>
+                      <input
+                        value={manualCode}
+                        onChange={(e) => setManualCode(e.target.value)}
+                        placeholder="The code printed under the QR"
+                        autoCapitalize="characters"
+                        autoComplete="off"
+                        spellCheck={false}
+                      />
+                    </label>
+                    <button type="submit" className="btn sm primary" disabled={!manualCode.trim()}>
+                      Submit
+                    </button>
+                  </form>
+                )}
               </div>
-            )}
-
-            <div className="qr-manual-section">
-              <button
-                type="button"
-                className="btn link sm"
-                onClick={() => setShowManual(!showManual)}
-              >
-                {showManual ? "Hide" : "No camera? Type the code on your card"}
-              </button>
-              {showManual && (
-                <form onSubmit={handleManualSubmit} className="qr-manual-form">
-                  <label className="field">
-                    <span>Code on your card</span>
-                    <input
-                      value={manualCode}
-                      onChange={(e) => setManualCode(e.target.value)}
-                      placeholder="e.g. K7QM-3XRD-9PLA"
-                      autoCapitalize="characters"
-                      autoComplete="off"
-                      spellCheck={false}
-                    />
-                  </label>
-                  <button type="submit" className="btn sm primary" disabled={!manualCode.trim()}>
-                    Submit
-                  </button>
-                </form>
-              )}
             </div>
+          )}
+
+          {showSwitch && <button
+            type="button"
+            className="btn ghost"
+            style={{ width: "100%", justifyContent: "center", marginTop: 10 }}
+            onClick={() => {
+              // One camera at a time: leaving face sign-in closes it (its panel stops it on unmount).
+              setFaceMode(false);
+              setQrMode(!qrMode);
+              if (qrMode) stopCamera();
+            }}
+            aria-pressed={qrMode}
+          >
+            <Icon name="grid" size={14} /> {qrMode && !faceMode ? "Use a password instead" : "Sign in with a QR code"}
+          </button>}
+
+          {showSwitch && face && (
+            <button
+              type="button"
+              className="btn ghost"
+              style={{ width: "100%", justifyContent: "center", marginTop: 6 }}
+              aria-pressed={faceMode}
+              onClick={() => {
+                if (qrMode) stopCamera();
+                setQrMode(false);
+                setFaceMode(!faceMode);
+              }}
+            >
+              <Icon name="eye" size={14} /> {faceMode ? "Use a password instead" : "Sign in with your face"}
+            </button>
+          )}
+
+          <div className="hint">
+            Forgot your password? Ask the college office for a new one, or sign in with your card.
           </div>
-        )}
-
-        <button
-          type="button"
-          className="btn ghost"
-          style={{ width: "100%", justifyContent: "center", marginTop: 10 }}
-          onClick={() => {
-            setQrMode(!qrMode);
-            if (qrMode) stopCamera();
-          }}
-          aria-pressed={qrMode}
-        >
-          <Icon name="grid" size={14} /> {qrMode ? "Use a password instead" : "Sign in with a QR code"}
-        </button>
-
-        <div className="hint">
-          Three kinds of account. Every password is the username with{" "}
-          <code>123</code> after it — <code>dev</code> / <code>dev123</code>.
-          <br />
-          <code>dev</code> builds and publishes. <code>registrar</code> reads everything.
-          Each teacher has their own login (<code>ravi</code> / <code>ravi123</code>).
         </div>
       </div>
     </div>

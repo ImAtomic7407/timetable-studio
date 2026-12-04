@@ -1,21 +1,24 @@
 import type { Server } from "node:http";
 import { WebSocketServer, type WebSocket } from "ws";
 import { resolveSession } from "../services/auth.js";
-import { onChange } from "../services/live.js";
+import { onChange, topicsHeard } from "../services/live.js";
 
 /**
  * The WebSocket every signed-in page keeps open at /api/live. The page's first
  * message is `{ "token": "…" }` (a browser can't put a header on a WebSocket,
  * and a token in the URL would land in logs); until that checks out nothing is
- * sent. After that the server pushes `{ "topics": [...] }` whenever something
- * the page might show has changed — see services/live.ts.
+ * sent. After that the server pushes `{ "topics": [...], "ids"?: [...] }` whenever
+ * something the person may see has changed — see services/live.ts. Each socket
+ * keeps its person's permissions; a change to roles or accounts ("users") reads
+ * them again, and a session that has ended is closed.
  *
  * A ping every 25 s keeps phones and proxies from dropping a quiet line, and
  * clears out sockets whose other end went away without saying so.
  */
 export function attachLive(server: Server) {
   const wss = new WebSocketServer({ noServer: true, maxPayload: 4096 });
-  const people = new Map<WebSocket, string>(); // socket → user id, once signed in
+  type Person = { userId: string; token: string; permissions: ReadonlySet<string> };
+  const people = new Map<WebSocket, Person>(); // once signed in
   const alive = new WeakSet<WebSocket>();
 
   server.on("upgrade", (req, socket, head) => {
@@ -36,7 +39,7 @@ export function attachLive(server: Server) {
         .then((ctx) => {
           clearTimeout(unsigned);
           if (ws.readyState !== ws.OPEN) return;
-          people.set(ws, ctx.user.id);
+          people.set(ws, { userId: ctx.user.id, token, permissions: ctx.permissions });
           ws.send(JSON.stringify({ hello: true }));
         })
         .catch(() => ws.close(4001, "session is invalid or has expired"));
@@ -48,12 +51,31 @@ export function attachLive(server: Server) {
     ws.on("error", () => ws.terminate());
   });
 
-  const stop = onChange((c) => {
-    const frame = JSON.stringify({ topics: c.topics });
-    for (const [ws, userId] of people) {
-      if (c.users && !c.users.includes(userId)) continue;
-      if (ws.readyState === ws.OPEN) ws.send(frame);
+  /** A role or an account changed: read everyone's permissions again before they hear anything else. */
+  let rereading: Promise<void> = Promise.resolve();
+  const reread = () => {
+    rereading = Promise.all([...people].map(async ([ws, p]) => {
+      try {
+        p.permissions = (await resolveSession(p.token)).permissions;
+      } catch {
+        people.delete(ws);
+        ws.close(4001, "session is invalid or has expired");
+      }
+    })).then(() => undefined);
+  };
+
+  const send = (c: { topics: string[]; users?: string[]; ids?: string[] }) => {
+    for (const [ws, p] of people) {
+      if (c.users && !c.users.includes(p.userId)) continue;
+      const topics = c.users ? c.topics : topicsHeard(c.topics, p.permissions);
+      if (!topics.length || ws.readyState !== ws.OPEN) continue;
+      ws.send(JSON.stringify(c.ids ? { topics, ids: c.ids } : { topics }));
     }
+  };
+
+  const stop = onChange((c) => {
+    if (c.topics.includes("users")) reread();
+    void rereading.then(() => send(c));
   });
 
   const beat = setInterval(() => {

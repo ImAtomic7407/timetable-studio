@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 import request from "supertest";
 import path from "node:path";
 import fs from "node:fs";
-import { resetDomain, authed, loginToken, prisma } from "./helpers.js";
+import { resetDomain, authed, loginToken, prisma, teacherFields } from "./helpers.js";
 import { createApp } from "../src/http/server.js";
 import { importCsSchool } from "../scripts/import-cs-school.mts";
 import { issueQr } from "../src/services/qr.js";
@@ -39,7 +39,7 @@ type Dev = Awaited<ReturnType<typeof authed>>;
 async function tokenFor(roleKey: "registrar" | "teacher", username: string) {
   const role = await prisma.role.findUniqueOrThrow({ where: { key: roleKey } });
   const dev = await authed(app);
-  const res = await dev.post("/api/users").send({ username, name: username, roleId: role.id, password: `${username}123` });
+  const res = await dev.post("/api/users").send({ username, name: username, roleId: role.id, password: `${username}123`, ...(await teacherFields(roleKey, username)) });
   expect(res.status).toBe(201);
   return loginToken(app, username, `${username}123`);
 }
@@ -48,6 +48,7 @@ const as = (token: string) => ({
   get: (url: string) => request(app).get(url).set("Authorization", `Bearer ${token}`),
   post: (url: string) => request(app).post(url).set("Authorization", `Bearer ${token}`),
   patch: (url: string) => request(app).patch(url).set("Authorization", `Bearer ${token}`),
+  put: (url: string) => request(app).put(url).set("Authorization", `Bearer ${token}`),
   delete: (url: string) => request(app).delete(url).set("Authorization", `Bearer ${token}`),
 });
 
@@ -76,28 +77,76 @@ async function finalizedEmpty(dev: Dev, name: string) {
 }
 
 describe("reading timetables", () => {
-  it("lets the registrar read every timetable and change none of them", async () => {
+  it("lets the registrar read every timetable and change none it is not listed on", async () => {
     const dev = await authed(app);
     const draft = await csDraft(dev);
     const reg = as(await tokenFor("registrar", "testreg"));
 
     expect((await reg.get("/api/timetables")).body).toHaveLength(1);
-    expect((await reg.get(`/api/timetables/${draft.id}`)).status).toBe(200);
+    const read = await reg.get(`/api/timetables/${draft.id}`);
+    expect(read.status).toBe(200);
+    expect(read.body.access).toMatchObject({ canEdit: false, canChoose: false, editAccess: "LISTED" });
+    expect((await dev.get(`/api/timetables/${draft.id}`)).body.access).toMatchObject({ canEdit: true, canChoose: true });
 
     const writes = [
-      reg.post("/api/timetables").send({ name: "Nope" }),
       reg.patch(`/api/timetables/${draft.id}`).send({ name: "Nope" }),
       reg.patch(`/api/timetables/${draft.id}/cells`).send({ version: draft.version, changes: {} }),
       reg.patch(`/api/timetables/${draft.id}/config`).send({ version: draft.version, config: {} }),
-      reg.post(`/api/timetables/${draft.id}/duplicate`).send({ name: "Nope" }),
+      reg.patch(`/api/timetables/${draft.id}/config`).send({ version: draft.version, config: { rules: draft.config.rules } }),
       reg.post(`/api/timetables/${draft.id}/import-config`).send({ sourceId: draft.id }),
       reg.post(`/api/timetables/${draft.id}/finalize`),
       reg.post(`/api/timetables/${draft.id}/reopen`),
       reg.post(`/api/timetables/${draft.id}/publish`),
       reg.post(`/api/timetables/${draft.id}/generate`).send({ timeLimitSeconds: 10 }),
+      reg.post(`/api/timetables/${draft.id}/variations`).send({ scope: { days: ["Mon"] } }),
       reg.delete(`/api/timetables/${draft.id}`),
+      reg.put(`/api/timetables/${draft.id}/access`).send({ editAccess: "OPEN", editorIds: [] }),
     ];
     for (const res of await Promise.all(writes)) expect(res.status).toBe(403);
+    const after = await prisma.timetable.findUniqueOrThrow({ where: { id: draft.id } });
+    expect(after.version).toBe(draft.version);
+    expect(after.name).not.toBe("Nope");
+  });
+
+  it("lets the registrar make and copy drafts of its own but never change rule weights", async () => {
+    const dev = await authed(app);
+    const draft = await csDraft(dev);
+    const reg = as(await tokenFor("registrar", "testreg"));
+
+    // A copy brings the setup and the whole week, and only its maker may change it.
+    const copy = await reg.post("/api/timetables").send({ name: "Registrar's try", fromId: draft.id });
+    expect(copy.status).toBe(201);
+    expect(filled(copy.body.cells)).toBe(filled(draft.cells));
+    expect(copy.body.access).toMatchObject({ canEdit: true, canChoose: false, editors: [{ name: "testreg" }] });
+    const own = await reg.get(`/api/timetables/${copy.body.id}`);
+    expect(own.body.access).toMatchObject({ canEdit: true, editAccess: "LISTED", editors: [{ name: "testreg" }] });
+    expect((await reg.patch(`/api/timetables/${copy.body.id}`).send({ name: "Mine" })).status).toBe(200);
+    expect((await reg.patch(`/api/timetables/${copy.body.id}/config`).send({ version: own.body.version, config: { rules: [] } })).status).toBe(403);
+
+    // The developer changes a weight on its own draft; the registrar bringing that setup in keeps its own weights.
+    const heavier = draft.config.rules.map((r) => (r.id === "required-classes" ? { ...r, weight: 37 } : r));
+    expect((await dev.patch(`/api/timetables/${draft.id}/config`).send({ version: draft.version, config: { rules: heavier } })).status).toBe(200);
+    expect((await reg.post(`/api/timetables/${copy.body.id}/import-config`).send({ sourceId: draft.id })).status).toBe(200);
+    const kept = (await prisma.timetable.findUniqueOrThrow({ where: { id: copy.body.id } })).config as unknown as { rules: Rule[] };
+    expect(kept.rules.find((r) => r.id === "required-classes")?.weight).not.toBe(37);
+    expect(kept.rules).toEqual(draft.config.rules);
+  });
+
+  it("lets only the developer list who may change a draft", async () => {
+    const dev = await authed(app);
+    const draft = await csDraft(dev);
+    const reg = as(await tokenFor("registrar", "testreg"));
+    const regId = (await prisma.user.findUniqueOrThrow({ where: { username: "testreg" } })).id;
+
+    expect((await dev.put(`/api/timetables/${draft.id}/access`).send({ editAccess: "LISTED", editorIds: ["nobody"] })).status).toBe(422);
+    const listed = await dev.put(`/api/timetables/${draft.id}/access`).send({ editAccess: "LISTED", editorIds: [regId] });
+    expect(listed.status).toBe(200);
+    expect(listed.body.editors).toEqual([{ id: regId, name: "testreg" }]);
+    expect((await reg.patch(`/api/timetables/${draft.id}`).send({ name: "Listed now" })).status).toBe(200);
+
+    // Taken off the list, the registrar is refused again.
+    expect((await dev.put(`/api/timetables/${draft.id}/access`).send({ editAccess: "LISTED", editorIds: [] })).status).toBe(200);
+    expect((await reg.patch(`/api/timetables/${draft.id}`).send({ name: "Again" })).status).toBe(403);
   });
 
   it("shows a teacher only what is published", async () => {

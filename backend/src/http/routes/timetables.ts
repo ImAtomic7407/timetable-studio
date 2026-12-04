@@ -6,7 +6,9 @@ import * as generateService from "../../services/timetables/generate";
 import * as variationsService from "../../services/timetables/variations";
 import { ForbiddenError } from "../../services/errors.js";
 import { traced } from "../../log/trace.js";
+import { accessFor, assertCanEdit, setEditAccess } from "../../services/timetables/editRights.js";
 import {
+  editAccessSchema,
   createTimetableSchema,
   updateTimetableMetaSchema,
   patchCellsSchema,
@@ -36,6 +38,12 @@ const {
 const { generateTimetable } = traced("generate", generateService);
 const { proposeVariations } = traced("variations", variationsService);
 
+/** A whole timetable in a reply, with who may change it as seen by the person asking. */
+async function withAccess<T extends { id: string }>(prisma: PrismaClient, t: T, userId: string) {
+  const row = await prisma.timetable.findUnique({ where: { id: t.id }, select: { id: true, editAccess: true } });
+  return { ...t, access: row ? (await accessFor(prisma, [row], userId)).get(row.id) : undefined };
+}
+
 export function createTimetablesRouter(prisma: PrismaClient): Router {
   const router = Router();
 
@@ -45,7 +53,8 @@ export function createTimetablesRouter(prisma: PrismaClient): Router {
       const auth = requireAuth(req);
       const canReadDrafts = auth.permissions.has("timetable.read");
       const result = await listTimetables(prisma, canReadDrafts);
-      res.json(result);
+      const access = await accessFor(prisma, result, auth.user.id);
+      res.json(result.map(({ editAccess: _e, ...t }) => ({ ...t, access: access.get(t.id) })));
     } catch (err) {
       next(err);
     }
@@ -67,7 +76,17 @@ export function createTimetablesRouter(prisma: PrismaClient): Router {
       const auth = requireAuth(req);
       const canReadDrafts = auth.permissions.has("timetable.read");
       const timetable = await getTimetableById(prisma, req.params.id as string, canReadDrafts);
-      res.json(timetable);
+      res.json(await withAccess(prisma, timetable, auth.user.id));
+    } catch (err) {
+      next(err);
+    }
+  });
+
+  // PUT /api/timetables/:id/access — developer only: who may change this draft.
+  router.put("/:id/access", requirePermission("timetable.manage"), async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const body = editAccessSchema.parse(req.body);
+      res.json(await setEditAccess(req.params.id as string, body, requireAuth(req).user.id, prisma));
     } catch (err) {
       next(err);
     }
@@ -112,7 +131,7 @@ export function createTimetablesRouter(prisma: PrismaClient): Router {
       const body = createTimetableSchema.parse(req.body);
       const user = requireAuth(req).user;
       const created = await createTimetable(prisma, user, body);
-      res.status(201).json(created);
+      res.status(201).json(await withAccess(prisma, created, user.id));
     } catch (err) {
       next(err);
     }
@@ -124,7 +143,7 @@ export function createTimetablesRouter(prisma: PrismaClient): Router {
       const body = updateTimetableMetaSchema.parse(req.body);
       const user = requireAuth(req).user;
       const updated = await updateTimetableMeta(prisma, req.params.id as string, user, body);
-      res.json(updated);
+      res.json(await withAccess(prisma, updated, requireAuth(req).user.id));
     } catch (err) {
       next(err);
     }
@@ -165,7 +184,7 @@ export function createTimetablesRouter(prisma: PrismaClient): Router {
       const body = duplicateTimetableSchema.parse(req.body);
       const user = requireAuth(req).user;
       const duplicated = await duplicateTimetable(prisma, req.params.id as string, user, body.name);
-      res.status(201).json(duplicated);
+      res.status(201).json(await withAccess(prisma, duplicated, user.id));
     } catch (err) {
       next(err);
     }
@@ -175,9 +194,9 @@ export function createTimetablesRouter(prisma: PrismaClient): Router {
   router.post("/:id/import-config", requirePermission("timetable.manage"), async (req: Request, res: Response, next: NextFunction) => {
     try {
       const body = importConfigSchema.parse(req.body);
-      const user = requireAuth(req).user;
-      const updated = await importConfig(prisma, req.params.id as string, body.sourceId, user);
-      res.json(updated);
+      const auth = requireAuth(req);
+      const updated = await importConfig(prisma, req.params.id as string, body.sourceId, auth.user, { mayChangeRules: auth.permissions.has("rules.manage") });
+      res.json(await withAccess(prisma, updated, requireAuth(req).user.id));
     } catch (err) {
       next(err);
     }
@@ -188,7 +207,7 @@ export function createTimetablesRouter(prisma: PrismaClient): Router {
     try {
       const user = requireAuth(req).user;
       const finalized = await finalizeTimetable(prisma, req.params.id as string, user);
-      res.json(finalized);
+      res.json(await withAccess(prisma, finalized, user.id));
     } catch (err) {
       next(err);
     }
@@ -199,7 +218,7 @@ export function createTimetablesRouter(prisma: PrismaClient): Router {
     try {
       const user = requireAuth(req).user;
       const reopened = await reopenTimetable(prisma, req.params.id as string, user);
-      res.json(reopened);
+      res.json(await withAccess(prisma, reopened, user.id));
     } catch (err) {
       next(err);
     }
@@ -210,7 +229,7 @@ export function createTimetablesRouter(prisma: PrismaClient): Router {
     try {
       const user = requireAuth(req).user;
       const published = await publishTimetable(prisma, req.params.id as string, user);
-      res.json(published);
+      res.json(await withAccess(prisma, published, user.id));
     } catch (err) {
       next(err);
     }
@@ -243,6 +262,7 @@ export function createTimetablesRouter(prisma: PrismaClient): Router {
   router.post("/:id/variations", requirePermission("grid.edit"), async (req: Request, res: Response, next: NextFunction) => {
     try {
       const body = variationsSchema.parse(req.body);
+      await assertCanEdit(prisma, req.params.id as string, requireAuth(req).user.id);
       const result = await proposeVariations(prisma, req.params.id as string, body as any);
       res.json(result);
     } catch (err) {

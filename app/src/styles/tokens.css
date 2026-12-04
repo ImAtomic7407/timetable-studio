@@ -1,0 +1,102 @@
+/* The college colours, one place for the whole app (office, teacher and student).
+   Taken from the Demo University, Rivertown crest: maroon does the work, gold marks
+   "now" and "you are here", red means a problem or clash, on warm parchment (owner's
+   pick 2026-11-21, "Maroon & gold" in docs/design/prototypes/colour-themes.html). Every
+   colour is set twice: here for light, and under [data-theme="dark"] (the account's theme;
+   "auto" is resolved to light or dark before paint). A hex or rgba() anywhere else is a bug:
+   src/styles/hexCheck.test.ts lists it. Contrast is checked by tokens.test.ts. */
+:root{
+  --bg:#f6f1e7;
+  --bg-soft:#faf6ee;
+  --surface:#fffcf5;
+  --surface-2:#efe7d6;
+  --raised:#fffcf5;
+  --line:#ded2bb;
+  --line-2:#c3b49a;
+  --line-3:#8f7f69;
+  --ink:#1e1612;
+  --ink-2:#463a30;
+  --mute:#685a4c;
+
+  --brand:#6e1423;          /* maroon: primary buttons, selected, active */
+  --brand-text:#6e1423;     /* maroon used as text (links, selected labels) */
+  --brand-hover:#55101b;
+  --brand-soft:#f2e1e1;     /* selected rows, chips */
+  --brand-line:#c99aa1;
+  --on-brand:#ffffff;
+
+  --accent:#e3b341;         /* crest gold: now, today, you are here, new */
+  --accent-text:#765407;
+  --accent-soft:#f8ebc6;
+  --accent-line:#d2a12c;
+  --on-accent:#1e1612;
+
+  --danger:#c62828;   --danger-bg:#fde6e4;
+  --warn:#8a5a00;     --warn-bg:#fbefd6;
+  --ok:#2e6b3f;       --ok-bg:#e4f0e6;
+  --info:#2a6aa3;     --info-bg:#e5eff8;
+  --special:#8e2c6e;  --special-bg:#f5e6f0; --special-line:#c98bb4;
+  --focus:#6e1423;   /* keyboard focus ring: crest maroon */
+
+  --crest-a:#f3ead0; --crest-b:#fffcf5;
+  --scrim:#1e161266;
+  --shadow:0 1px 2px #1e16120f,0 10px 26px -20px #1e161273;
+  --shadow-lg:0 30px 80px -36px #1e16126b;
+  --drop-shadow:drop-shadow(0 2px 3px #1e16121a) drop-shadow(0 14px 18px #6e142347);
+  --shadow-sm:0 1px 2px #1e161214;
+  --dim-filter:saturate(.15) brightness(1.03);
+  /* Same in both themes: glass over a camera picture, and the white a QR code needs. */
+  --cam-ground:#000000; --over-cam:#080c148c; --over-cam-ink:#ffffff; --over-cam-line:#ffffff66;
+  --qr-ground:#ffffff; --qr-ink:#1e1612; --qr-mute:#685a4c;
+  --cam-bad:#ff8a7a; --cam-bad-ink:#2a0d08; --cam-same:#ffd3a8;
+  --pv-light:#f6f1e7; --pv-light-brand:#6e1423; --pv-light-line:#c3b49a;
+  --pv-dark:#120d0b; --pv-dark-brand:#9c2236; --pv-dark-line:#4d3d34;
+  color-scheme:light;
+}
+:root[data-theme="dark"]{
+  --bg:#120d0b;
+  --bg-soft:#160f0d;
+  --surface:#1b1411;
+  --surface-2:#251c18;
+  --raised:#2c221d;
+  --line:#3a2d27;
+  --line-2:#4d3d34;
+  --line-3:#7d6a5c;
+  --ink:#f5ede2;
+  --ink-2:#d6c8b6;
+  --mute:#a8977f;
+
+  --brand:#9c2236;
+  --brand-text:#f0a3ae;
+  --brand-hover:#ad2a40;
+  --brand-soft:#34161b;
+  --brand-line:#6e2a35;
+  --on-brand:#ffffff;
+
+  --accent:#e9bf55;
+  --accent-text:#e9bf55;
+  --accent-soft:#2f2613;
+  --accent-line:#8a7130;
+  --on-accent:#1e1612;
+
+  --danger:#ff8a7a;   --danger-bg:#3a1c1e;
+  --warn:#f0b44a;     --warn-bg:#33270f;
+  --ok:#79c99a;       --ok-bg:#13281b;
+  --info:#7fb3e3;     --info-bg:#152a40;
+  --special:#e283c2;  --special-bg:#33192c; --special-line:#8f4d7a;
+  --focus:#f0a3ae;
+
+  --crest-a:#3a2f16; --crest-b:#1b1411;
+  --scrim:#070403b8;
+  --shadow:0 1px 2px #00000080,0 14px 34px -22px #000000e6;
+  --shadow-lg:0 32px 84px -32px #000000;
+  --drop-shadow:drop-shadow(0 2px 3px #00000073) drop-shadow(0 14px 20px #0000008c);
+  --shadow-sm:0 1px 2px #00000080;
+  --dim-filter:saturate(.2) brightness(.72);
+  --cam-ground:#000000; --over-cam:#080c148c; --over-cam-ink:#ffffff; --over-cam-line:#ffffff66;
+  --qr-ground:#ffffff; --qr-ink:#1e1612; --qr-mute:#685a4c;
+  --cam-bad:#ff8a7a; --cam-bad-ink:#2a0d08; --cam-same:#ffd3a8;
+  --pv-light:#f6f1e7; --pv-light-brand:#6e1423; --pv-light-line:#c3b49a;
+  --pv-dark:#120d0b; --pv-dark-brand:#9c2236; --pv-dark-line:#4d3d34;
+  color-scheme:dark;
+}

@@ -1,28 +1,122 @@
-import { useEffect, useState } from "react";
-import qrcode from "qrcode-generator";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useStore } from "../../store/store";
 import { Modal } from "../../ui/Modal";
 import { Icon } from "../../ui/Icon";
+import { Tabs, tabIds } from "../../ui/Tabs";
 import { PERMISSIONS, ROLES, type Permission, type Role, type User } from "../../domain/types";
 import { roleBlurb, roleLabel } from "../../domain/auth";
-import { getAuthPort } from "../../data/domains/registry";
-import type { QrStatus } from "../../data/domains/auth/authPort";
+import { permissionText } from "../../domain/permissionText";
+import { getAuthPort, isBackendDomain } from "../../data/domains/registry";
 import { apiRequest, getToken } from "../../data/api/apiClient";
+import { builtInRole } from "../../data/domains/auth/authMap";
+import { QrCardModal, type CardSource } from "./QrCardModal";
+import { RolesPanel, useServerRoles } from "./RolesPanel";
+import { holderOf, isBelow, roleHolder, rolesFor, summary, type Holder, type ServerRole } from "./roleBuilder";
+import { StudentAccounts } from "./StudentAccounts";
+import { shortWhen } from "./shortWhen";
+import { FaceRegister } from "../face/FaceRegister";
+import { FaceRolesPanel } from "../face/FaceRolesPanel";
+import { FaceScanFor } from "../face/FaceScanFor";
+import { SaveCardsModal } from "../cards/SaveCardsModal";
+import { rootFolder } from "../cards/cardFiles";
+import { gatherTeachers, teacherAccounts } from "../cards/gather";
+
+type Tab = "staff" | "students";
 
 export function UsersPage() {
-  const { snap, saveEntity, resetPassword, impersonate, permitted, currentUser } = useStore();
-  const [reset, setReset] = useState<{ user: User; password: string } | null>(null);
+  const { permitted } = useStore();
+  const [tab, setTab] = useState<Tab>("staff");
+  // Students are kept by the server and managed by those who may; everyone else sees staff only.
+  const showStudents = permitted("students.accounts") || permitted("students.view");
+  const at: Tab = showStudents ? tab : "staff";
 
-  const [qrModalUser, setQrModalUser] = useState<User | null>(null);
-  const [qrStatus, setQrStatus] = useState<QrStatus | null>(null);
-  const [issuedPayload, setIssuedPayload] = useState<string | null>(null);
-  const [issuedCode, setIssuedCode] = useState<string | null>(null);
-  const [confirmRevoke, setConfirmRevoke] = useState(false);
-  const [loadingQr, setLoadingQr] = useState(false);
+  return (
+    <div className="page scroll">
+      <div className="page-head">
+        <div>
+          <h1>Users &amp; roles</h1>
+        </div>
+      </div>
+
+      {showStudents && (
+        <Tabs id="users" label="People" value={at} onChange={setTab}
+              tabs={[{ key: "staff", text: "Staff" }, { key: "students", text: "Students" }]} />
+      )}
+
+      <section role={showStudents ? "tabpanel" : undefined} id={tabIds("users", at).panel}
+               aria-labelledby={showStudents ? tabIds("users", at).tab : undefined}>
+        {at === "staff" ? <StaffPanel /> : <StudentAccounts />}
+      </section>
+    </div>
+  );
+}
+
+/**
+ * The role an account is given. On the server it lists the server's roles,
+ * including ones made in the role builder, that fit this kind of account;
+ * locally the three built-in ones.
+ */
+function RolePick({ roles, user, isTeacher, onPick, className, label, me }: {
+  roles: ServerRole[] | null; user: Pick<User, "role" | "roleKey">; isTeacher: boolean;
+  onPick: (p: Pick<User, "role" | "roleKey">) => void; className?: string; label?: string;
+  /** On the server: only roles below this person are offered (the server refuses the rest). */
+  me?: Holder;
+}) {
+  if (!roles) {
+    return (
+      <select className={className} aria-label={label} value={user.role}
+              onChange={(e) => onPick({ role: e.target.value as Role, roleKey: e.target.value })}>
+        {ROLES.map((r) => <option key={r} value={r}>{roleLabel[r]}</option>)}
+      </select>
+    );
+  }
+  const fits = rolesFor(roles, isTeacher).filter((r) => !me || isBelow(roleHolder(r), me));
+  const current = user.roleKey ?? user.role;
+  return (
+    <select className={className} aria-label={label} value={current}
+            onChange={(e) => onPick({ roleKey: e.target.value, role: builtInRole(e.target.value, isTeacher) })}>
+      {!fits.some((r) => r.key === current) && <option value={current}>{roles.find((r) => r.key === current)?.name ?? current}</option>}
+      {fits.map((r) => <option key={r.id} value={r.key}>{r.name}</option>)}
+    </select>
+  );
+}
+
+function StaffPanel() {
+  const { snap, saveEntity, resetPassword, impersonate, permitted, currentUser, toast, serverKeys } = useStore();
+  // On the server, roles are the server's own (the role builder makes more); locally the three built-in ones.
+  const onServer = isBackendDomain("auth") && serverKeys !== null;
+  const roleList = useServerRoles(onServer && permitted("users.manage"));
+  const serverRoles = onServer ? roleList.roles : null;
+  const [reset, setReset] = useState<{ user: User; password: string } | null>(null);
+  const [cardFor, setCardFor] = useState<User | null>(null);
   const [adding, setAdding] = useState(false);
+  const [savingCards, setSavingCards] = useState(false);
+
+  // Who has face sign-in set up. Only the server knows, so the mark is absent on the local version.
+  const [faces, setFaces] = useState<Record<string, number>>({});
+  const loadFaces = () =>
+    getAuthPort().faceRegistered().then(
+      (rows) => setFaces(Object.fromEntries(rows.map((r) => [r.userId, r.devices]))),
+      () => setFaces({}),
+    );
+  useEffect(() => {
+    if (isBackendDomain("auth")) void loadFaces();
+  }, []);
+  const [faceFor, setFaceFor] = useState<User | null>(null);
 
   if (!snap) return null;
   const canManage = permitted("users.manage");
+  const canViewAs = permitted("impersonate");
+  const faceLive = isBackendDomain("auth");
+  const isDev = currentUser?.role === "dev";
+  // Nobody acts on an account whose role is not below their own (the server refuses it too);
+  // their own account is the exception, where the server has its own rules.
+  const me = serverRoles ? holderOf({ roleKey: currentUser?.roleKey, keys: serverKeys ?? [] }, serverRoles) : undefined;
+  const mayActOn = (u: User) => {
+    if (!me || u.id === currentUser?.id) return true;
+    const theirs = serverRoles?.find((r) => r.key === u.roleKey);
+    return !theirs || isBelow(roleHolder(theirs), me);
+  };
 
   const patch = (id: string, p: Partial<User>) =>
     saveEntity("users", snap.users.map((u) => (u.id === id ? { ...u, ...p } : u)),
@@ -36,87 +130,39 @@ export function UsersPage() {
     }, "users.permissions", `Permissions changed for ${role}`);
   };
 
-  const openQrModal = async (u: User) => {
-    setQrModalUser(u);
-    setIssuedPayload(null);
-    setIssuedCode(null);
-    setConfirmRevoke(false);
-    setLoadingQr(true);
-    try {
-      const status = await getAuthPort().getQrStatus(u.id);
-      setQrStatus(status);
-    } catch {
-      setQrStatus({ hasCredential: false, issuedAt: null, lastUsedAt: null });
-    } finally {
-      setLoadingQr(false);
-    }
-  };
-
-  const handleIssueQr = async () => {
-    if (!qrModalUser) return;
-    setLoadingQr(true);
-    try {
-      const res = await getAuthPort().issueQr(qrModalUser.id);
-      setIssuedPayload(res.payload);
-      setIssuedCode(res.cardCode ?? null);
-      const status = await getAuthPort().getQrStatus(qrModalUser.id);
-      setQrStatus(status);
-    } catch (err) {
-      alert(`Failed to issue QR: ${err instanceof Error ? err.message : String(err)}`);
-    } finally {
-      setLoadingQr(false);
-    }
-  };
-
-  const handleRevokeQr = async () => {
-    if (!qrModalUser) return;
-    setLoadingQr(true);
-    try {
-      await getAuthPort().revokeQr(qrModalUser.id);
-      setIssuedPayload(null);
-      setIssuedCode(null);
-      setConfirmRevoke(false);
-      const status = await getAuthPort().getQrStatus(qrModalUser.id);
-      setQrStatus(status);
-    } catch (err) {
-      alert(`Failed to revoke QR: ${err instanceof Error ? err.message : String(err)}`);
-    } finally {
-      setLoadingQr(false);
-    }
-  };
-
-  const generateQrSvg = (payload: string) => {
-    try {
-      const qr = qrcode(0, "M");
-      qr.addData(payload);
-      qr.make();
-      return qr.createSvgTag({ scalable: true, margin: 4 });
-    } catch {
-      return "";
-    }
-  };
-
   return (
-    <div className="page scroll">
+    <>
       <div className="section-head">
-        <h1>Users &amp; roles</h1>
-        <div className="rest">
-          <button className="btn primary sm" disabled={!canManage} onClick={() => setAdding(true)}>
-            <Icon name="plus" size={13} /> Add account
-          </button>
-        </div>
+        <h2>Staff</h2>
+        {canManage && (
+          <div className="rest">
+            <button className="btn primary sm" onClick={() => setAdding(true)}>
+              <Icon name="plus" size={13} /> Add account
+            </button>
+          </div>
+        )}
       </div>
-      <p className="lede">
-        Passwords are stored as SHA-256 hashes, so nobody — including you — can read one back. A reset
-        sets the account to <code className="mono">username123</code> and forces a change at next sign-in.
-        Each person can also be issued a static QR identity card for instant sign-in.
-      </p>
 
+      {faceLive && currentUser && <FaceRegister skin="office" onChanged={() => void loadFaces()} />}
+      {faceLive && canManage && <FaceRolesPanel />}
+
+      <div className="section-head">
+        <h2>Accounts</h2>
+        {/* Cards are kept by the server; only those who may show one card may save them all. */}
+        {canManage && isBackendDomain("auth") && (
+          <div className="rest">
+            <button className="btn sm" onClick={() => setSavingCards(true)}>
+              <Icon name="save" size={13} /> Save teachers' cards
+            </button>
+          </div>
+        )}
+      </div>
       <div className="table-wrap">
-        <table className="data">
+        <table className="data stacked users-table">
           <thead>
             <tr>
-              <th>Name</th><th>Username</th><th>Role</th><th>Linked teacher</th><th>Active</th><th>Last sign-in</th><th />
+              <th>Name</th><th>Username</th><th>Role</th><th>Linked teacher</th><th>Active</th><th>Last sign-in</th>
+              {(canManage || canViewAs) && <th><span className="sr-only">Actions</span></th>}
             </tr>
           </thead>
           <tbody>
@@ -124,57 +170,78 @@ export function UsersPage() {
               <tr key={u.id}>
                 <td className="name">
                   {u.name}
-                  {u.mustChangePassword && <span className="pill gold" style={{ marginLeft: 8 }}>must reset</span>}
+                  {u.mustChangePassword && <span className="pill gold">must reset</span>}
+                  {faces[u.id] && <span className="pill" title="Can sign in with their face">face</span>}
                 </td>
                 <td className="mono">{u.username}</td>
-                <td>
-                  <select className="input" style={{ width: 150 }} disabled={!canManage} value={u.role}
-                          onChange={(e) => patch(u.id, { role: e.target.value as Role })}>
-                    {ROLES.map((r) => <option key={r} value={r}>{roleLabel[r]}</option>)}
-                  </select>
+                <td data-label="Role">
+                  {canManage && mayActOn(u) && !(onServer && !serverRoles) ? (
+                    <RolePick className="input role-pick" label={`Role of ${u.name}`} roles={serverRoles} user={u}
+                              isTeacher={Boolean(u.teacherId)} me={me} onPick={(p) => patch(u.id, p)} />
+                  ) : u.roleName ?? roleLabel[u.role]}
                 </td>
-                <td className="muted">{snap.teachers.find((t) => t.id === u.teacherId)?.name ?? u.teacherId ?? "—"}</td>
-                <td>
-                  <label className="check" style={{ margin: 0 }}>
-                    <input type="checkbox" checked={u.active} disabled={!canManage || u.id === currentUser?.id}
-                           onChange={(e) => patch(u.id, { active: e.target.checked })} />
-                  </label>
+                <td className="muted" data-label="Teacher">{snap.teachers.find((t) => t.id === u.teacherId)?.name ?? (u.teacherId ? "A teacher" : "—")}</td>
+                <td data-label="Can sign in">
+                  {canManage && mayActOn(u) && u.id !== currentUser?.id ? (
+                    <label className="check tight">
+                      <input type="checkbox" checked={u.active} aria-label={`${u.name} can sign in`}
+                             onChange={(e) => patch(u.id, { active: e.target.checked })} />
+                    </label>
+                  ) : u.active ? "Yes" : "No"}
                 </td>
-                <td className="mono muted">{u.lastLoginAt ? new Date(u.lastLoginAt).toLocaleString() : "never"}</td>
-                <td className="actions">
-                  <button className="btn sm ghost" disabled={!canManage} onClick={() => openQrModal(u)}>
-                    <Icon name="grid" size={13} /> QR card
-                  </button>{" "}
-                  <button className="btn sm" disabled={!canManage}
-                          onClick={async () => {
-                            const password = await resetPassword(u.id);
-                            if (password) setReset({ user: u, password });
-                          }}>Reset password</button>{" "}
-                  <button className="btn sm ghost" disabled={!permitted("impersonate") || u.id === currentUser?.id}
-                          onClick={() => impersonate(u.id)}>View as</button>
-                </td>
+                <td className="mono muted when" data-label="Last sign-in">{u.lastLoginAt ? shortWhen(u.lastLoginAt) : "never"}</td>
+                {(canManage || canViewAs) && (
+                  <td className="actions">
+                    <div className="row-actions">
+                      {canManage && mayActOn(u) && (
+                        <>
+                          <button className="btn sm ghost" onClick={() => setCardFor(u)}>
+                            <Icon name="grid" size={13} /> QR card<span className="sr-only"> for {u.name}</span>
+                          </button>
+                          <button className="btn sm ghost"
+                                  onClick={async () => {
+                                    const password = await resetPassword(u.id);
+                                    if (password) setReset({ user: u, password });
+                                  }}>Reset password<span className="sr-only"> for {u.name}</span></button>
+                        </>
+                      )}
+                      {/* Setting someone's face is the developer's alone (the server checks it too). */}
+                      {faceLive && isDev && u.id !== currentUser?.id && (
+                        <button className="btn sm ghost" onClick={() => setFaceFor(u)}>
+                          <Icon name="eye" size={13} /> {faces[u.id] ? "Change face" : "Face"}<span className="sr-only"> for {u.name}</span>
+                        </button>
+                      )}
+                      {canViewAs && mayActOn(u) && u.id !== currentUser?.id && (
+                        <button className="btn sm ghost" onClick={() => impersonate(u.id)}>View as<span className="sr-only"> {u.name}</span></button>
+                      )}
+                    </div>
+                  </td>
+                )}
               </tr>
             ))}
           </tbody>
         </table>
       </div>
 
+      {onServer ? (
+        serverKeys?.includes("roles.manage") && <RolesPanel list={roleList} />
+      ) : (<>
       <div className="section-head">
         <h2>What each role may do</h2>
-        <div className="rest"><span className="muted" style={{ fontSize: 12.5 }}>Changes apply immediately, including to anyone signed in.</span></div>
+        <div className="rest muted">Changes apply immediately, including to anyone signed in.</div>
       </div>
       <div className="table-wrap">
-        <table className="data">
+        <table className="data perm-table">
           <thead>
-            <tr><th>Permission</th>{ROLES.map((r) => <th key={r} style={{ textAlign: "center" }}>{roleLabel[r]}</th>)}</tr>
+            <tr><th>May…</th>{ROLES.map((r) => <th key={r} className="center">{roleLabel[r]}</th>)}</tr>
           </thead>
           <tbody>
             {PERMISSIONS.map((p) => (
               <tr key={p}>
-                <td className="name mono" style={{ fontWeight: 400 }}>{p}</td>
+                <td className="plain">{permissionText[p]}</td>
                 {ROLES.map((r) => (
-                  <td key={r} style={{ textAlign: "center" }}>
-                    <input type="checkbox" style={{ accentColor: "var(--gold)", width: 15, height: 15 }}
+                  <td key={r} className="center">
+                    <input type="checkbox" className="perm-box" aria-label={`${roleLabel[r]}: ${permissionText[p]}`}
                            checked={(snap.permissions[r] ?? []).includes(p)}
                            disabled={!canManage || r === "dev"}
                            onChange={() => togglePermission(r, p)} />
@@ -185,138 +252,94 @@ export function UsersPage() {
           </tbody>
         </table>
       </div>
+      </>)}
 
-      {adding && <AddAccount onClose={() => setAdding(false)} />}
-
+      {adding && <AddAccount roles={serverRoles && me ? serverRoles.filter((r) => isBelow(roleHolder(r), me)) : serverRoles} onClose={() => setAdding(false)} onMade={(user, password) => setReset({ user, password })} />}
       {reset && (
-        <Modal title={`Password reset for ${reset.user.username}`}
-               subtitle="Give them this once. They must change it at next sign-in."
+        <Modal sticky title={`New password — ${reset.user.name}`}
+               subtitle="Give it to them now. They must change it at their next sign-in."
                onClose={() => setReset(null)}
                footer={<button className="btn primary" onClick={() => setReset(null)}>Done</button>}>
-          <p className="mono" style={{
-            margin: 0, padding: "14px 16px", borderRadius: 9, fontSize: 18,
-            background: "var(--bg-soft)", border: "1px solid var(--gold-line)", color: "var(--gold-bright)",
-          }}>{reset.password}</p>
+          <dl className="secret">
+            <div><dt>Sign in with</dt><dd className="mono">{reset.user.username}</dd></div>
+            <div><dt>Password</dt><dd className="mono">{reset.password}</dd></div>
+          </dl>
         </Modal>
       )}
-
-      {qrModalUser && (
-        <Modal
-          title={`QR Identity Card — ${qrModalUser.name}`}
-          subtitle={`Account: ${qrModalUser.username} (${roleLabel[qrModalUser.role]})`}
-          onClose={() => setQrModalUser(null)}
-          footer={
-            <div style={{ display: "flex", gap: 10, width: "100%", justifyContent: "space-between" }}>
-              <div>
-                {qrStatus?.hasCredential && !confirmRevoke && (
-                  <button className="btn sm danger" onClick={() => setConfirmRevoke(true)} disabled={loadingQr}>
-                    Revoke credential
-                  </button>
-                )}
-              </div>
-              <div style={{ display: "flex", gap: 8 }}>
-                {issuedPayload && (
-                  <button className="btn sm primary" onClick={() => window.print()}>
-                    Print card
-                  </button>
-                )}
-                <button className="btn sm ghost" onClick={() => setQrModalUser(null)}>
-                  Close
-                </button>
-              </div>
-            </div>
-          }
-        >
-          <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
-            <div style={{ background: "var(--bg-soft)", padding: 12, borderRadius: 8, fontSize: 13 }}>
-              <div><strong>Status:</strong> {qrStatus?.hasCredential ? "Active credential issued" : "No active credential"}</div>
-              <div><strong>Issued:</strong> {qrStatus?.issuedAt ? new Date(qrStatus.issuedAt).toLocaleString() : "Never"}</div>
-              <div><strong>Last Used:</strong> {qrStatus?.lastUsedAt ? new Date(qrStatus.lastUsedAt).toLocaleString() : "Never"}</div>
-            </div>
-
-            <div style={{ display: "flex", gap: 10 }}>
-              <button className="btn primary sm" onClick={handleIssueQr} disabled={loadingQr}>
-                {qrStatus?.hasCredential ? "Re-issue QR card" : "Issue QR card"}
-              </button>
-            </div>
-
-            {qrStatus?.hasCredential && !issuedPayload && (
-              <p className="ctl-hint" style={{ margin: 0 }}>
-                Re-issuing stops their current card working, including the card already printed for them.
-                Print the new one here, or re-cut the printed card with{" "}
-                <code className="mono">npm run qr:cards -- --user {qrModalUser.username} --replace</code>.
-              </p>
-            )}
-
-            {confirmRevoke && (
-              <div style={{ padding: 12, border: "1px solid var(--danger)", background: "var(--danger-bg)", borderRadius: 8, fontSize: 13 }}>
-                <p style={{ margin: "0 0 10px", color: "var(--danger)" }}>
-                  Their card stops working immediately. Issue a new one to replace it.
-                </p>
-                <div style={{ display: "flex", gap: 8 }}>
-                  <button className="btn sm danger" onClick={handleRevokeQr} disabled={loadingQr}>
-                    Confirm revoke
-                  </button>
-                  <button className="btn sm ghost" onClick={() => setConfirmRevoke(false)}>
-                    Cancel
-                  </button>
-                </div>
-              </div>
-            )}
-
-            {issuedPayload && (
-              <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 12, marginTop: 8 }}>
-                <div className="qr-card-printable" style={{
-                  border: "1px solid var(--line-2)",
-                  borderRadius: 12,
-                  padding: 20,
-                  background: "var(--surface)",
-                  display: "flex",
-                  flexDirection: "column",
-                  alignItems: "center",
-                  textAlign: "center",
-                  width: 220,
-                  boxShadow: "var(--shadow)",
-                }}>
-                  <div style={{ fontSize: 10, fontWeight: 700, letterSpacing: 1, textTransform: "uppercase", color: "var(--mute)", marginBottom: 8 }}>
-                    Your college
-                  </div>
-                  <div
-                    style={{ width: 140, height: 140, marginBottom: 12 }}
-                    dangerouslySetInnerHTML={{ __html: generateQrSvg(issuedPayload) }}
-                  />
-                  <div style={{ fontWeight: 600, fontSize: 15, color: "var(--ink)" }}>{qrModalUser.name}</div>
-                  <div className="pill mono uppercase" style={{ fontSize: 11, marginTop: 4 }}>{roleLabel[qrModalUser.role]}</div>
-                  {issuedCode && (
-                    <div style={{ marginTop: 12, fontSize: 11, color: "var(--mute)" }}>
-                      No camera? Type this code
-                      <div className="mono" style={{ fontSize: 15, fontWeight: 700, color: "var(--ink)", letterSpacing: 1, marginTop: 2 }}>{issuedCode}</div>
-                    </div>
-                  )}
-                </div>
-
-                <div className="muted" style={{ fontSize: 12, textAlign: "center", maxWidth: 320 }}>
-                  This code is shown once. It cannot be displayed again — print it now, or issue a new one later.
-                </div>
-              </div>
-            )}
-          </div>
-        </Modal>
+      {savingCards && <SaveTeacherCards users={snap.users} onClose={() => setSavingCards(false)} />}
+      {cardFor && <StaffCard user={cardFor} onClose={() => setCardFor(null)} />}
+      {faceFor && (
+        <FaceScanFor
+          person={faceFor}
+          hasFace={Boolean(faces[faceFor.id])}
+          onClose={() => setFaceFor(null)}
+          onChanged={(message) => { toast(message, "ok"); void loadFaces(); }}
+        />
       )}
-    </div>
+    </>
+  );
+}
+
+function StaffCard({ user, onClose }: { user: User; onClose: () => void }) {
+  const id = user.id;
+  const source = useMemo<CardSource>(() => {
+    const port = getAuthPort();
+    return {
+      status: () => port.getQrStatus(id),
+      view: () => port.viewQr(id),
+      issue: () => port.issueQr(id),
+      revoke: () => port.revokeQr(id),
+    };
+  }, [id]);
+  return (
+    <QrCardModal
+      title={`QR card — ${user.name}`}
+      subtitle={`${user.username} · ${user.roleName ?? roleLabel[user.role]}`}
+      name={user.name}
+      line={user.roleName ?? roleLabel[user.role]}
+      source={source}
+      onClose={onClose}
+    />
+  );
+}
+
+/** Each teacher's sign-in card as it is now, one picture each. Never makes a new card. */
+function SaveTeacherCards({ users, onClose }: { users: User[]; onClose: () => void }) {
+  const n = teacherAccounts(users).length;
+  return (
+    <SaveCardsModal title="Save teachers' cards" onClose={onClose}
+      gather={(step) => gatherTeachers(users, step, (id) => getAuthPort().viewQr(id))}>
+      <p>
+        One picture for each of the {n === 1 ? "1 teacher" : `${n} teachers`} who can sign in, with their sign-in QR card and name,
+        ready to print. A teacher who has no card yet is listed at the end; no card is made or changed.
+      </p>
+      <p className="cards-path"><span>Saved as, for example</span>{rootFolder(new Date())} / Teachers / Anita Rao (T012).png</p>
+      <p className="ctl-hint">Each picture signs that teacher in, so keep the folder private and delete it once the cards are printed. Every card saved is written in the audit log.</p>
+    </SaveCardsModal>
   );
 }
 
 /**
- * A new sign-in for someone at the college. They start with the password
- * `<username>123`. A teacher's account is tied to their teacher record (by the
+ * A new sign-in for someone at the college. Once it is made, the office is
+ * shown a one-time password to hand over; they choose their own at first
+ * sign-in. A teacher's account is tied to their teacher record (by the
  * server's own id, so it is read from /api/teachers) so they see their own week.
  */
-function AddAccount({ onClose }: { onClose: () => void }) {
-  const { snap, saveEntity, toast } = useStore();
+function AddAccount({ roles, onClose, onMade }: { roles: ServerRole[] | null; onClose: () => void; onMade: (user: User, password: string) => void }) {
+  const { snap, saveEntity, resetPassword, toast } = useStore();
+  const handled = useRef(false);
   const [name, setName] = useState("");
   const [username, setUsername] = useState("");
-  const [role, setRole] = useState<Role>("registrar");
+  // The first role offered: the registrar when this person may give it, else a teacher, else whatever is below them.
+  const [roleKey, setRoleKey] = useState(() => {
+    const keys = roles?.filter((r) => r.forKind !== "STUDENT").map((r) => r.key);
+    return !keys || keys.includes("registrar") ? "registrar" : keys.includes("teacher") ? "teacher" : keys[0] ?? "registrar";
+  });
+  const chosen = roles?.find((r) => r.key === roleKey);
+  // Must a teacher be behind it (the teacher role), or may one be (a role made in the role builder)?
+  const teacherNeed: "must" | "may" | "no" = roles
+    ? chosen?.forKind === "TEACHER" ? "must" : chosen && chosen.forKind === null && !chosen.isSystem && !(chosen.key in roleLabel) ? "may" : "no"
+    : roleKey === "teacher" ? "must" : "no";
   const [teacherId, setTeacherId] = useState("");
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -335,10 +358,15 @@ function AddAccount({ onClose }: { onClose: () => void }) {
 
   // The account is in the list once the server has made it.
   useEffect(() => {
-    if (!saving || !made) return;
-    toast(`Account made for ${made.name}. First password: ${made.username}123`, "ok");
-    onClose();
-  }, [saving, made, onClose, toast]);
+    if (!saving || !made || handled.current) return;
+    handled.current = true;
+    void (async () => {
+      const password = await resetPassword(made.id);
+      if (password) onMade(made, password);
+      else toast(`Account made for ${made.name}. Use “Reset password” to give them a password.`, "ok");
+      onClose();
+    })();
+  }, [saving, made, onClose, onMade, resetPassword, toast]);
 
   if (!snap) return null;
 
@@ -347,14 +375,16 @@ function AddAccount({ onClose }: { onClose: () => void }) {
     if (!name.trim()) return setError("Write their name.");
     if (!/^[a-z][a-z0-9.-]*$/.test(user)) return setError("Username: small letters, numbers, dots or dashes, starting with a letter.");
     if (made) return setError(`“${user}” is already taken.`);
-    if (role === "teacher" && !teacherId) return setError("Choose which teacher this account is for.");
+    if (teacherNeed === "must" && !teacherId) return setError("Choose which teacher this account is for.");
+    const forTeacher = teacherNeed !== "no" && Boolean(teacherId);
+    const role = builtInRole(roleKey, forTeacher);
     const draft: User = {
-      id: `new-${Date.now()}`, username: user, name: name.trim(), email: "", role,
-      passwordHash: "", mustChangePassword: true, teacherId: role === "teacher" ? teacherId : null,
+      id: `new-${Date.now()}`, username: user, name: name.trim(), email: "", role, roleKey,
+      passwordHash: "", mustChangePassword: true, teacherId: forTeacher ? teacherId : null,
       lastLoginAt: null, active: true, theme: "light",
     };
     setSaving(true);
-    await saveEntity("users", [...snap.users, draft], "users.create", `Added ${user} as ${roleLabel[role]}`);
+    await saveEntity("users", [...snap.users, draft], "users.create", `Added ${user} as ${chosen?.name ?? roleLabel[role]}`);
     // Still here after the save: it was refused (the store has said why).
     window.setTimeout(() => setSaving(false), 400);
   };
@@ -365,7 +395,7 @@ function AddAccount({ onClose }: { onClose: () => void }) {
   return (
     <Modal
       title="Add account"
-      subtitle={`They sign in with this username and the password ${user || "username"}123. Ask them to change it in Settings.`}
+      subtitle="Once it is made you will see a one-time password to give them. They choose their own at first sign-in."
       onClose={onClose}
       footer={
         <>
@@ -382,15 +412,19 @@ function AddAccount({ onClose }: { onClose: () => void }) {
                onChange={(e) => { setTouched(true); setUsername(e.target.value.toLowerCase()); }} />
       </label>
       <label className="field"><span>Role</span>
-        <select value={role} onChange={(e) => setRole(e.target.value as Role)}>
-          {ROLES.map((r) => <option key={r} value={r}>{roleLabel[r]}</option>)}
+        <select value={roleKey} onChange={(e) => setRoleKey(e.target.value)}>
+          {roles
+            ? roles.filter((r) => r.forKind !== "STUDENT").map((r) => <option key={r.id} value={r.key}>{r.name}</option>)
+            : ROLES.map((r) => <option key={r} value={r}>{roleLabel[r]}</option>)}
         </select>
-        <p className="ctl-hint" style={{ margin: "6px 0 0" }}>{roleBlurb[role]}</p>
+        <p className="ctl-hint">
+          {roles ? (chosen ? `Opens ${summary(chosen.permissions, chosen.isSystem).toLowerCase()}.` : "") : roleBlurb[roleKey as Role]}
+        </p>
       </label>
-      {role === "teacher" && (
+      {teacherNeed !== "no" && (
         <label className="field"><span>Teacher</span>
           <select value={teacherId} onChange={(e) => setTeacherId(e.target.value)}>
-            <option value="">Choose a teacher…</option>
+            <option value="">{teacherNeed === "must" ? "Choose a teacher…" : "Not a teacher (office staff)"}</option>
             {teachers.map((t) => (
               <option key={t.id} value={t.id}>{t.name}{withAccount.has(t.id) ? " (has an account)" : ""}</option>
             ))}

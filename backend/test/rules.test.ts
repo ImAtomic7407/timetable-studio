@@ -13,10 +13,10 @@ async function registrar() {
   if (!role) throw new Error("registrar role missing from the seed");
   const dev = await authed(app);
   const created = await dev.post("/api/users").send({
-    username: "reg", name: "Registrar", roleId: role.id, password: "reg123",
+    username: "reg", name: "Registrar", roleId: role.id, password: "reg12345",
   });
   if (created.status !== 201) throw new Error(`could not create registrar: ${created.status}`);
-  const token = await loginToken(app, "reg", "reg123");
+  const token = await loginToken(app, "reg", "reg12345");
   return { token };
 }
 

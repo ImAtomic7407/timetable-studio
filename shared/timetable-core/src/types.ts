@@ -39,6 +39,8 @@ export type Room = {
   kind: "room" | "lab" | "hall";
   capacity: number;
   shared: boolean;
+  /** The stream this lab belongs to; a lab without one is open to every stream. */
+  program?: string;
 };
 
 export type Subject = {
@@ -120,6 +122,14 @@ export type GenerationSummary = {
   diagnostics: string[];
 };
 
+/** `canChoose`: this person may set who changes it (the developer only). */
+export type TimetableAccess = {
+  canEdit: boolean;
+  canChoose: boolean;
+  editAccess: "OPEN" | "LISTED";
+  editors: { id: string; name: string }[];
+};
+
 export type Timetable = {
   id: string;
   name: string;
@@ -136,6 +146,8 @@ export type Timetable = {
   cells: Record<CellKey, Cell>;
   config: TimetableConfig;
   lastGeneration?: GenerationSummary | null;
+  /** From the server: who may change this timetable, as seen by the person signed in. Absent in the browser-only demo. */
+  access?: TimetableAccess;
 };
 
 export type PermissionMatrix = Record<string, any[]>;
@@ -175,6 +187,11 @@ export type Rule = {
   weight: number;
   params: Record<string, number>;
   note: string;
+  /**
+   * A special rule: wherever it is broken, the break is shown in its own colour so it
+   * stands out from the rest. Any rule can be special; it says nothing about weight.
+   */
+  special?: boolean;
 };
 
 export type Violation = {
@@ -184,6 +201,8 @@ export type Violation = {
   weight: number;
   message: string;
   cellKeys: CellKey[];
+  /** The rule is marked special (see Rule.special). */
+  special?: boolean;
 };
 
 export type Role = "dev" | "registrar" | "teacher";
@@ -205,11 +224,20 @@ export const PERMISSIONS = [
   "logs.view",
   "leave.approve",
   "leave.request",
+  "students.manage",
+  "students.view",
+  "students.accounts",
+  "students.contacts",
+  "students.settings",
+  "students.memberships",
+  "material.view",
 ] as const;
 
 export type Permission = (typeof PERMISSIONS)[number];
 
 export type Theme = "light" | "dark";
+/** What a person chose: a fixed look, or "auto" to follow their phone or computer. */
+export type ThemePref = Theme | "auto";
 
 export type User = {
   id: string;
@@ -217,6 +245,9 @@ export type User = {
   name: string;
   email: string;
   role: Role;
+  /** The server role this account is in; `role` above is the closest of the three built-in ones. */
+  roleKey?: string;
+  roleName?: string;
   passwordHash: string;
   mustChangePassword: boolean;
   teacherId: string | null;
@@ -224,7 +255,7 @@ export type User = {
   teacherCode?: string | null;
   lastLoginAt: string | null;
   active: boolean;
-  theme: Theme;
+  theme: ThemePref;
   qrCode?: string;
 };
 
@@ -256,6 +287,8 @@ export type Stream = {
   periodsPerDay: number;
   daysPerWeek: number;
   note: string;
+  /** Off means this draft leaves the stream out when it builds the week. Missing means on. */
+  enabled?: boolean;
 };
 
 export type BatchSubject = {

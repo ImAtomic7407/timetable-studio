@@ -26,7 +26,7 @@ export type BackendUserUpdate = {
 };
 
 /** The app names roles by key; the backend addresses them by id. */
-export function roleIdFor(role: Role, roles: BackendRole[]): string {
+export function roleIdFor(role: Role | string, roles: BackendRole[]): string {
   const match = roles.find((r) => r.key === role);
   if (!match) {
     throw new Error(`The backend has no “${role}” role — create it there first`);
@@ -38,7 +38,7 @@ export function toCreateBody(input: Omit<User, "id">, roles: BackendRole[]): Bac
   return {
     username: input.username,
     name: input.name,
-    roleId: roleIdFor(input.role, roles),
+    roleId: roleIdFor(input.roleKey ?? input.role, roles),
     teacherId: input.teacherId ?? null,
     // TODO(wiring): the app hands over a client-side hash, which the backend cannot
     // accept. New accounts get the backend's own default (`<username>123`).
@@ -48,7 +48,9 @@ export function toCreateBody(input: Omit<User, "id">, roles: BackendRole[]): Bac
 export function toUpdateBody(patch: Partial<User>, roles: BackendRole[]): BackendUserUpdate {
   const body: BackendUserUpdate = {};
   if (patch.name !== undefined) body.name = patch.name;
-  if (patch.role !== undefined) body.roleId = roleIdFor(patch.role, roles);
+  // The server's own role wins: a role made in the role builder has no built-in twin.
+  const role = patch.roleKey ?? patch.role;
+  if (role !== undefined) body.roleId = roleIdFor(role, roles);
   if (patch.active !== undefined) body.isActive = patch.active;
   if (patch.teacherId !== undefined) body.teacherId = patch.teacherId ?? null;
   // TODO(wiring): username, email, theme and mustChangePassword are not editable

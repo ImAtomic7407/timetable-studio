@@ -24,6 +24,8 @@ export type TimetableCreateInput = {
   note: string;
   fromId: string | null;
   configFromId: string | null;
+  /** Start from the whole college (every stream) instead of the BCA school; replaces both sources above. */
+  wholeCollege?: boolean;
 };
 
 /**

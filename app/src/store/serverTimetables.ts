@@ -2,6 +2,9 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useLive } from "../data/api/live";
 import { ApiError } from "../data/api/apiClient";
 import { getTimetablePort } from "../data/domains/registry";
+import { usesCopy } from "../native/platform";
+import { onBack } from "../native/reach";
+import { loadFailQuiet } from "./officeLists";
 import type { TimetablePort } from "../data/domains/timetables/timetablePort";
 import { emptyCell, type Cell, type CellKey, type Timetable, type TimetableConfig } from "../domain/types";
 
@@ -40,16 +43,29 @@ export function changedCells(next: Record<CellKey, Cell>, prev: Record<CellKey, 
  * over their own previous save. When the server refuses a write, its own copy
  * of that timetable is fetched back and the reason is shown.
  */
-export function useServerTimetables(enabled: boolean, username: string | null, toast: Toast) {
+/**
+ * Which timetable opens after signing in: the one open last time, else a draft.
+ * The office reader (`preferLive`) starts on the published one, where this week's
+ * registers show; they can still open any other.
+ */
+export function firstOpen(list: readonly Timetable[], saved: string | null, preferLive = false): Timetable | undefined {
+  const live = preferLive ? list.find((t) => t.status === "published") : undefined;
+  return live ?? list.find((t) => t.id === saved) ?? list.find((t) => t.status === "draft") ?? list[0];
+}
+
+export function useServerTimetables(enabled: boolean, username: string | null, toast: Toast, preferLive = false) {
   const [timetables, setTimetables] = useState<Timetable[]>([]);
   const [activeId, setActiveId] = useState<string | null>(null);
   const versions = useRef(new Map<string, number>());
   const queue = useRef<Promise<unknown>>(Promise.resolve());
+  const shown = useRef(timetables);
+  shown.current = timetables;
 
   const put = useCallback((t: Timetable) => {
     versions.current.set(t.id, t.version ?? 1);
+    // Replies to grid and setup saves leave out who may change it; keep what was known.
     setTimetables((list) => (list.some((x) => x.id === t.id)
-      ? list.map((x) => (x.id === t.id ? t : x))
+      ? list.map((x) => (x.id === t.id ? (t.access || !x.access ? t : { ...t, access: x.access }) : x))
       : [...list, t]));
   }, []);
 
@@ -73,21 +89,48 @@ export function useServerTimetables(enabled: boolean, username: string | null, t
       return;
     }
     let live = true;
-    refresh()
+    let offBack: (() => void) | null = null;
+    const load = () => refresh()
       .then((list) => {
         if (!live) return;
-        const saved = readOpen(username);
-        const pick = list.find((t) => t.id === saved) ?? list.find((t) => t.status === "draft") ?? list[0];
-        setActiveId(pick?.id ?? null);
+        setActiveId(firstOpen(list, readOpen(username), preferLive)?.id ?? null);
       })
-      .catch((err) => { if (live) toast(`Could not load the timetables — ${describe(err)}`, "bad"); });
-    return () => { live = false; };
-  }, [enabled, username, refresh, toast]);
+      .catch((err) => {
+        if (!live) return;
+        // No answer while this device keeps the person's copy: their screens come from it; load once the college answers.
+        if (loadFailQuiet(err, usesCopy())) { offBack ??= onBack(() => { offBack?.(); offBack = null; void load(); }); return; }
+        toast(`Could not load the timetables — ${describe(err)}`, "bad");
+      });
+    void load();
+    return () => { live = false; offBack?.(); };
+  }, [enabled, username, refresh, toast, preferLive]);
+
+  /**
+   * Fetch just the timetables that changed. A removed one drops out; one that
+   * has just been published sent the old one to the archive, which the message
+   * doesn't name, so that case loads the whole list.
+   */
+  const refreshSome = useCallback(async (ids: readonly string[]) => {
+    const got = await Promise.all(ids.map((id) => getTimetablePort().get(id).catch((err: unknown) => {
+      if (err instanceof ApiError && err.status === 404) return id;
+      throw err;
+    })));
+    const newlyPublished = got.some((t) => typeof t !== "string" && t.status === "published"
+      && shown.current.find((x) => x.id === t.id)?.status !== "published");
+    if (newlyPublished) return void (await refresh());
+    for (const t of got) {
+      if (typeof t === "string") {
+        versions.current.delete(t);
+        setTimetables((list) => list.filter((x) => x.id !== t));
+      } else put(t);
+    }
+  }, [put, refresh]);
 
   // Someone else saved, published or made a timetable: everyone looks at the
   // same one. In the queue, so it never lands between a save and its answer.
-  useLive(["timetables"], () => {
-    if (enabled && username) void enqueue(refresh).catch(() => undefined);
+  useLive(["timetables"], (ids) => {
+    if (!enabled || !username) return;
+    void enqueue(() => (ids ? refreshSome(ids) : refresh())).catch(() => undefined);
   });
 
   const open = useCallback((id: string) => {

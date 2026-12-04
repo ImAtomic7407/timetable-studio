@@ -1,0 +1,34 @@
+/* The phone "More" sheet. Colours come from the app it sits in: --x-* are set on .sapp and .tapp from their own tokens. */
+.x-sheet {
+  --x-ease: cubic-bezier(.16, 1, .3, 1);
+  position: fixed; inset: auto 0 0 0; margin: 0 auto; width: 100%; max-width: 560px; max-height: 80dvh;
+  padding: 0; border: 0; border-radius: 22px 22px 0 0; overflow: auto; overscroll-behavior: contain;
+  background: var(--x-bg); color: var(--x-ink); font-family: var(--x-sans);
+  box-shadow: var(--shadow-lg);
+  translate: 0 100%;
+  transition: translate 220ms var(--x-ease), overlay 220ms allow-discrete, display 220ms allow-discrete;
+}
+.x-sheet[open] { translate: 0 0; }
+@starting-style { .x-sheet[open] { translate: 0 100%; } }
+.x-sheet::backdrop { background: var(--scrim); opacity: 0; transition: opacity 220ms var(--x-ease), overlay 220ms allow-discrete, display 220ms allow-discrete; }
+.x-sheet[open]::backdrop { opacity: 1; }
+@starting-style { .x-sheet[open]::backdrop { opacity: 0; } }
+.x-sheet-in { padding: 8px 12px calc(14px + env(safe-area-inset-bottom, 0px)); }
+.x-grab { display: block; width: 40px; height: 4px; margin: 4px auto 10px; border-radius: 2px; background: var(--x-line); }
+.x-sheet ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
+.x-sheet button {
+  position: relative; width: 100%; min-height: 56px; display: flex; align-items: center; gap: 14px; padding: 8px 12px;
+  border: 0; border-radius: 14px; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer;
+}
+.x-sheet button:hover { background: var(--x-hover); }
+.x-sheet button[aria-current="page"] { background: var(--x-on); }
+.x-sheet button:focus-visible { outline: 2px solid var(--x-focus); outline-offset: 2px; }
+.x-ic { flex: none; width: 44px; height: 44px; display: grid; place-items: center; border-radius: 12px; background: var(--x-hover); color: var(--x-accent); }
+.x-tx { display: grid; min-width: 0; }
+.x-lb { font-family: var(--x-display); font-weight: 600; font-size: 17px; line-height: 1.25; }
+.x-tx small { font-size: 12.5px; color: var(--x-ink2); }
+.x-cnt { margin-left: auto; min-width: 22px; height: 22px; padding: 0 6px; border-radius: 11px; background: var(--x-badge); color: var(--x-badge-ink); font-size: 12px; font-weight: 700; display: grid; place-items: center; }
+.x-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+@media (prefers-reduced-motion: reduce) {
+  .x-sheet, .x-sheet::backdrop { transition: none; }
+}

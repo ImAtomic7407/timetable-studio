@@ -55,10 +55,25 @@ async function main() {
   // Import the app only after DATABASE_URL is set — PrismaClient reads it at construction.
   const { createApp } = await import("../src/http/server.js");
   const { log } = await import("../src/log/logger.js");
+  // Google Drive button: only the three GOOGLE_DRIVE_* lines of backend/.env are read.
+  const { driveSettingsFrom } = await import("../src/http/routes/drive.js");
+  const envFile = path.join(here, "..", ".env");
+  if (fs.existsSync(envFile)) {
+    for (const [k, v] of Object.entries(driveSettingsFrom(fs.readFileSync(envFile, "utf8")))) process.env[k] ??= v;
+  }
+  // The class catalogue (stream, year, letter) students are placed in follows the published timetable.
+  const { syncCatalog } = await import("../src/services/classCatalog.js");
+  await syncCatalog();
+  const { startIdempotentCleanup } = await import("../src/http/middleware/idempotent.js");
+  startIdempotentCleanup();
+  const { ensureBirthDateRequest } = await import("../src/services/fieldRequests.js");
+  await ensureBirthDateRequest();
   const { installCrashLog, logServerStart, logServerStop } = await import("../src/log/process.js");
   installCrashLog(() => { void pg.stop().catch(() => undefined); });
-  const server = createApp().listen(API_PORT, () => {
-    logServerStart(API_PORT);
+  // https when TLS_CERT/TLS_KEY are set (see src/http/listen.ts), else plain http as before.
+  const { startServer } = await import("../src/http/listen.js");
+  const server = startServer(createApp(), API_PORT, (secure) => {
+    logServerStart(API_PORT, secure);
     console.log(`DATABASE_URL for the card scripts:\n  ${url}`);
   });
   const { attachLive } = await import("../src/http/live.js");

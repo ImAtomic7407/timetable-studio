@@ -7,6 +7,8 @@ import { ACTION_LABEL, DECLINE_REASONS, chatRows, coverAnchors, coverState, type
 import { clockOf } from "./day";
 import { tick } from "./tick";
 import { useLive } from "../../data/api/live";
+import { ForYou } from "./OfficeNoticeSheet";
+import { officeNoticesApi, type OfficeNotice } from "./officeNotices";
 
 const errText = (e: unknown) => (e instanceof Error ? e.message : String(e));
 const when = (iso: string) => new Date(`${iso}T12:00:00`).toLocaleDateString("en-IN", { weekday: "short", day: "numeric", month: "short" });
@@ -25,6 +27,16 @@ export function TeacherMessages() {
   const [covers, setCovers] = useState<MyCover[]>([]);
   const [pulse, setPulse] = useState(0);
   useLive(["messages", "cover"], () => setPulse((n) => n + 1));
+  // Notices the office sent to this teacher by name, above the chat.
+  const [forYou, setForYou] = useState<OfficeNotice[]>([]);
+  const [noticePulse, setNoticePulse] = useState(0);
+  useLive(["class-board"], () => setNoticePulse((n) => n + 1));
+  useEffect(() => {
+    if (!live) { setForYou([]); return; }
+    let on = true;
+    officeNoticesApi.list().then((l) => { if (on) setForYou(l); }, () => { /* the list stays as it was */ });
+    return () => { on = false; };
+  }, [live, noticePulse, t.stamp]);
   const [error, setError] = useState<string | null>(null);
   const [fresh, setFresh] = useState<Set<string>>(new Set());
   const [draft, setDraft] = useState("");
@@ -116,10 +128,11 @@ export function TeacherMessages() {
       <section className="thread">
         <div className="thead">
           <span className="tavatar">O</span>
-          <div><b>The office</b><p>Registrar and timetable office · everyone there sees this conversation</p></div>
+          <div><b>The office</b><p>Registrar and timetable office</p></div>
         </div>
         <div className="tbody" ref={body}
           onScroll={(e) => { const b = e.currentTarget; atBottom.current = b.scrollHeight - b.scrollTop - b.clientHeight < 120; }}>
+          <ForYou notices={forYou} onOpen={t.openOfficeNotice} />
           {!live
             ? <div className="t-empty"><b>{impersonating ? "Messages stay private" : "Not connected to the office"}</b>
                 {impersonating
@@ -128,7 +141,7 @@ export function TeacherMessages() {
             : thread === null
               ? (error ? <p className="err">{error}</p> : null)
               : rows.length === 0
-                ? <div className="t-empty"><b>No messages yet</b>Ask the office anything about your timetable, a swap, or a room. Everyone in the office sees it.</div>
+                ? <div className="t-empty"><b>No messages yet</b></div>
                 : rows.map((r) => r.type === "day"
                     ? <div key={r.key} className="dsep">{r.label}</div>
                     : r.type === "cover"
@@ -156,7 +169,7 @@ export function Bubble({ side, m, by, tag, coverId, fresh, lit, children }: {
 }) {
   const label = tag ?? (m ? (m.coverId && m.kind === "notice" ? "Cover" : TAG[m.kind]) : undefined);
   return (
-    <div className={`bub ${side}${label ? " note" : ""}${fresh ? " in" : ""}${lit ? " focus" : ""}`} data-side={side} data-cover={coverId}>
+    <div className={`bub ${side}${label ? " note" : ""}${fresh ? " in" : ""}${lit ? " focus" : ""}`} data-side={side} data-cover={coverId} data-ui-skip={m ? "" : undefined}>
       {(side === "them" || label) && (
         <div className="by">{side === "them" && (m?.authorName ?? by ?? "The office")}{label && <span className="tag">{label}</span>}</div>
       )}
@@ -238,11 +251,11 @@ export function CoverCard({ cover: c, opening = false, onOpened, onAction, onDec
       {c.declined && !c.declined.answer && <div className="quote">{c.declined.note}</div>}
       {declining && actions.includes("decline")
         ? <div className="decline">
-            <p className="ask">Why can’t you take it? <span>Tap one and it goes to the office.</span></p>
+            <p className="ask">Why can’t you take it?</p>
             {writing
               ? <form onSubmit={send}>
                   <textarea aria-label="Your reason" ref={reason} rows={2} value={note} autoFocus onChange={(e) => setNote(e.target.value)}
-                    placeholder="For example: I'm invigilating the 1st sem practical in Computer Lab 3 at that time." />
+                    placeholder="Your reason" />
                   <div className="row">
                     <span className="count">{n < MIN_DECLINE_NOTE ? `${MIN_DECLINE_NOTE - n} more characters needed` : "The registrar will see this"}</span>
                     <button type="button" className="tb sm" onClick={() => setWriting(false)}>Back</button>

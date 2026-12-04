@@ -3,11 +3,14 @@ import { useStore } from "../../store/store";
 import { useTeacher } from "./TeacherApp";
 import { teacherApi, serverSession, type MyCover } from "./teacherApi";
 import {
-  currentIndex, dayItems, greeting, labelFor, stateLine, statusOf, teacherWeek, todayName, useNow, type Item,
+  currentIndex, dayItems, greeting, isoDate, labelFor, stateLine, statusOf, teacherWeek, todayName, useNow, type Item,
 } from "./day";
+import { classAttendanceApi, meetingKey, type Meeting, type MeetingRef } from "./classAttendance";
 import { tick } from "./tick";
+import { MarkButton } from "./MarkButton";
 import { CHECK, Icon, UP } from "./icons";
 import { useLive } from "../../data/api/live";
+import { paintFirst } from "../../native";
 
 const reduce = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
 const longDate = (d = new Date()) => d.toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long" });
@@ -46,6 +49,22 @@ export function TodayDeck() {
     return () => { on = false; };
   }, [live, stamp, pulse]);
 
+  // Today's attendance sheets, for the "Mark attendance" button on each class.
+  const [taken, setTaken] = useState<Map<string, Meeting>>(new Map());
+  const [attPulse, setAttPulse] = useState(0);
+  useLive(["class-attendance"], () => setAttPulse((n) => n + 1));
+  useEffect(() => {
+    if (!live) return;
+    let on = true;
+    // What the phone kept shows first; the real answer replaces it.
+    const fresh = paintFirst<{ meetings: Meeting[] }>("/api/class-attendance/mine?days=1", (r) => { if (on) setTaken(new Map(r.meetings.map((m) => [meetingKey(m), m]))); });
+    classAttendanceApi.mine(1)
+      .then((r) => { if (on) setTaken(new Map(r.meetings.map((m) => [meetingKey(m), m]))); })
+      .catch(() => { /* the cards show without the button; the next change tries again */ })
+      .finally(fresh);
+    return () => { on = false; fresh(); };
+  }, [live, stamp, pulse, attPulse]);
+
   const list = useMemo(() => (week && day ? dayItems(week, day, covers) : []), [week, day, covers]);
 
   if (!week) return <Empty title="Nothing published yet" body="Your day appears here the moment a timetable goes live." />;
@@ -61,9 +80,10 @@ export function TodayDeck() {
     <div className="today">
       <Brief list={list} now={now} who={who} sunday={!day} />
       {list.length
-        ? <Deck list={list} now={now} narrow={narrow} arrive={arrive}
-            onDecline={(id) => go("messages", { decline: id })} />
-        : <section className="deckwrap"><div className="t-empty" style={{ margin: "auto" }}><b>No teaching today</b>It’s Sunday. Your week starts again on Monday.</div></section>}
+        ? <Deck list={list} now={now} narrow={narrow} arrive={arrive} taken={taken}
+            onDecline={(id) => go("messages", { decline: id })}
+            onAttend={(m) => go("attendance", { attend: m })} />
+        : <section className="deckwrap"><div className="t-empty" style={{ margin: "auto" }}><b>No teaching today</b></div></section>}
     </div>
   );
 }
@@ -98,17 +118,28 @@ function Brief({ list, now, who, sunday }: { list: Item[]; now: number; who: str
         <div><dt>Cover</dt><dd className={cover ? "cv" : ""}>{cover}</dd></div>
         <div><dt>Last bell</dt><dd>{t.length ? t[t.length - 1].end : "—"}</dd></div>
       </dl>
-      <p className="hintkeys">Scroll, swipe or press <kbd>↑</kbd> <kbd>↓</kbd> to move through the day.</p>
     </section>
   );
 }
 
-function Card({ it, now, onDecline }: { it: Item; now: number; onDecline: (id: string) => void }) {
+/** The class meeting a card is, as the attendance server knows it. The button shows all day; markWindow says when it scans. */
+function attendanceOf(it: Item, taken: Map<string, Meeting>): { ref: MeetingRef; meeting: Meeting } | null {
+  if (it.kind !== "class" || !it.lesson) return null;
+  const ref = { date: isoDate(new Date()), period: it.n, classId: it.lesson.sectionId };
+  const meeting = taken.get(meetingKey(ref));
+  return meeting ? { ref, meeting } : null;
+}
+
+function Card({ it, now, onDecline, att, onAttend }: {
+  it: Item; now: number; onDecline: (id: string) => void;
+  att: { ref: MeetingRef; meeting: Meeting } | null; onAttend: (m: MeetingRef) => void;
+}) {
   const st = statusOf(it, now);
   if (it.kind === "lunch") return (
     <><div className="c-label">{labelFor(it, now)}</div><h2 className="c-sub">Lunch</h2><div className="c-time" style={{ marginTop: 4 }}>{it.start} – {it.end}</div></>
   );
   const isClass = it.kind === "class";
+  const taught = !!att?.meeting.sheet;
   const c = it.cover;
   return (
     <>
@@ -116,8 +147,8 @@ function Card({ it, now, onDecline }: { it: Item; now: number; onDecline: (id: s
       {st === "now" && isClass && <div className="c-bar"><i style={{ ["--p" as string]: ((now - it.s) / (it.e - it.s)).toFixed(3) }} /></div>}
       <div className="c-label">
         {st === "now" && isClass && <span className="pulse" />}
-        {st === "past" && isClass && <Icon d={CHECK} size={16} />}
-        {labelFor(it, now)}
+        {st === "past" && isClass && taught && <Icon d={CHECK} size={16} />}
+        {labelFor(it, now, taught)}
       </div>
       {!it.lesson ? <h2 className="c-sub">Free period</h2> : <>
         <h2 className="c-sub">{it.lesson.subjectName}</h2>
@@ -132,6 +163,7 @@ function Card({ it, now, onDecline }: { it: Item; now: number; onDecline: (id: s
               <button onClick={(e) => { e.stopPropagation(); onDecline(c.id); }}>Can’t take it?</button>}
           </div>
         )}
+        {att && <MarkButton meeting={att.meeting} now={new Date()} onOpen={() => onAttend(att.ref)} />}
       </>}
     </>
   );
@@ -140,8 +172,9 @@ const cardClass = (it: Item, now: number, arrive: boolean) =>
   ["card", it.kind === "lunch" ? "lunch" : it.kind === "free" ? "free" : "", statusOf(it, now), it.cover ? "cover" : "", arrive ? "arrive" : ""]
     .filter(Boolean).join(" ");
 
-function Deck({ list, now, narrow, arrive, onDecline }: {
-  list: Item[]; now: number; narrow: boolean; arrive: Set<string>; onDecline: (id: string) => void;
+function Deck({ list, now, narrow, arrive, taken, onDecline, onAttend }: {
+  list: Item[]; now: number; narrow: boolean; arrive: Set<string>; taken: Map<string, Meeting>;
+  onDecline: (id: string) => void; onAttend: (m: MeetingRef) => void;
 }) {
   const deck = useRef<HTMLDivElement>(null);
   const cards = useRef<(HTMLElement | null)[]>([]);
@@ -152,6 +185,9 @@ function Deck({ list, now, narrow, arrive, onDecline }: {
   const ciRef = useRef(ci); ciRef.current = ci;
 
   const centerOf = (el: HTMLElement) => el.offsetTop + el.offsetHeight / 2;
+  // Phones snap each period to the middle too, with a lighter depth so the cards stay readable.
+  const soft = useRef(narrow);
+  soft.current = narrow;
   const scrollToCard = useCallback((i: number, smooth: boolean) => {
     const d = deck.current, el = cards.current[i];
     if (!d || !el) return;
@@ -163,14 +199,14 @@ function Deck({ list, now, narrow, arrive, onDecline }: {
     raf.current = 0;
     const d = deck.current, els = cards.current.filter(Boolean) as HTMLElement[];
     if (!d || !els.length) return;
-    const mid = d.scrollTop + d.clientHeight / 2, step = els[0].offsetHeight + 22, still = reduce();
+    const mid = d.scrollTop + d.clientHeight / 2, step = els[0].offsetHeight + 22, still = reduce(), k = soft.current ? 0.5 : 1;
     let best = 0, bd = Infinity;
     els.forEach((el, i) => {
       const dist = (centerOf(el) - mid) / step, a = Math.min(Math.abs(dist), 2.2);
-      el.style.opacity = (1 - Math.min(a, 1.5) * 0.4).toFixed(3);
+      el.style.opacity = (1 - Math.min(a, 1.5) * 0.4 * k).toFixed(3);
       el.style.transform = still ? "none"
-        : `perspective(1100px) translateY(${(-dist * 12).toFixed(1)}px) rotateX(${(Math.max(-1.6, Math.min(1.6, dist)) * -10).toFixed(2)}deg) scale(${(1 - a * 0.075).toFixed(3)})`;
-      el.style.filter = still || a < 0.3 ? "none" : `blur(${((a - 0.3) * 0.9).toFixed(2)}px)`;
+        : `perspective(1100px) translateY(${(-dist * 12 * k).toFixed(1)}px) rotateX(${(Math.max(-1.6, Math.min(1.6, dist)) * -10 * k).toFixed(2)}deg) scale(${(1 - a * 0.075 * k).toFixed(3)})`;
+      el.style.filter = still || soft.current || a < 0.3 ? "none" : `blur(${((a - 0.3) * 0.9).toFixed(2)}px)`;
       const gap = Math.abs(centerOf(el) - mid);
       if (gap < bd) { bd = gap; best = i; }
     });
@@ -220,7 +256,7 @@ function Deck({ list, now, narrow, arrive, onDecline }: {
             <article key={key(it)} ref={(el) => { cards.current[i] = el; }} role="listitem"
               className={cardClass(it, now, !!it.cover && arrive.has(it.cover.id))}
               onClick={() => { if (i !== last.current) scrollToCard(i, true); }}>
-              <Card it={it} now={now} onDecline={onDecline} />
+              <Card it={it} now={now} onDecline={onDecline} att={attendanceOf(it, taken)} onAttend={onAttend} />
             </article>
           ))}
         </div>

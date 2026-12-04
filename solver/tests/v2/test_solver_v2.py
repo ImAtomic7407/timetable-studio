@@ -361,6 +361,19 @@ def test_locked_lab_keeps_its_lab_and_nobody_else_takes_it():
     rooms_at_0 = {p.sectionId: p.roomId for p in res.placements if p.slotId == 0}
     assert rooms_at_0 == {"SEC-A": "LAB-1", "SEC-B": "LAB-2"}
 
+def test_a_lab_class_keeps_to_the_labs_it_may_use():
+    rooms = [{"id": "LAB-1", "kind": "lab", "shared": False}, {"id": "LAB-2", "kind": "lab", "shared": False}]
+    data = _two_lab_sections([], rooms)
+    data["classes"][0]["labRoomIds"] = ["LAB-2"]
+    data["classes"][1]["labRoomIds"] = ["LAB-2"]
+    res = solve_v2(SolverInputV2.model_validate(data))
+    assert res.outcome in ("OPTIMAL", "FEASIBLE")
+    assert {p.roomId for p in res.placements} == {"LAB-2"}
+    assert len({p.slotId for p in res.placements}) == 2  # one lab, so the two classes cannot share a slot
+    data["classes"][0]["labRoomIds"] = []  # no lab allowed: cannot be placed
+    res = solve_v2(SolverInputV2.model_validate(data))
+    assert res.outcome not in ("OPTIMAL", "FEASIBLE")
+
 def test_a_locked_cell_outside_the_plan_still_holds_its_teacher_and_section():
     data = _two_lab_sections(
         [{"sectionId": "SEC-B", "slotId": 0, "subjectId": "EXTRA", "teacherId": "T1", "roomId": None}],

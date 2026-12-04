@@ -15,7 +15,6 @@ export function SectionsPage() {
   return (
     <div className="page scroll">
       <PageName route="sections" />
-      <p className="lede">Every batch that gets its own row on the wall. Open one to edit just that week.</p>
 
       {snap.streams.map((stream) => {
         const rows = snap.sections.filter((s) => s.program === stream.name);

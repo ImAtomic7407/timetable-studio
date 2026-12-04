@@ -3,12 +3,17 @@ import { z } from "zod";
 import * as leaveService from "../../services/leave.js";
 import * as notificationService from "../../services/notifications.js";
 import * as coverService from "../../services/cover.js";
+import * as controlService from "../../services/notificationControls.js";
+import { ForbiddenError } from "../../services/errors.js";
 import { body, h } from "../util.js";
 import { requireAuth, requirePermission } from "../middleware/auth.js";
 import { traced } from "../../log/trace.js";
 
 const leave = traced("leave", leaveService);
 const notifications = traced("notifications", notificationService);
+const controls = traced("notificationControls", controlService);
+const onBody = z.object({ on: z.boolean() }).strict();
+const muteBody = z.object({ muted: z.boolean() }).strict();
 
 const part = z.enum(["full", "first_half", "second_half"]);
 const leaveBody = z.object({
@@ -73,3 +78,14 @@ notificationsRouter.get("/", h(async (req, res) => res.json(await notifications.
 notificationsRouter.post("/read-all", h(async (req, res) => res.json(await notifications.markAllRead(me(req)))));
 notificationsRouter.post("/:id/read", h(async (req, res) =>
   res.json(await notifications.markRead(me(req), param(req, "id")))));
+// Settings: the categories that can reach this person, and the ones they switched off.
+notificationsRouter.get("/kinds", h(async (req, res) => res.json(await controls.mine(me(req)))));
+// A person's own choice: someone signed in as them cannot make it for them.
+notificationsRouter.put("/mutes/:category", h(async (req, res) => {
+  if (requireAuth(req).session.actorUserId) throw new ForbiddenError("Only the person themself can change this");
+  res.json(await controls.setMute(me(req), param(req, "category"), body(muteBody, req).muted));
+}));
+// Management › Notifications: the college's switch for every kind.
+notificationsRouter.get("/switches", requirePermission("notifications.manage"), h(async (_req, res) => res.json(await controls.switches())));
+notificationsRouter.put("/switches/:kind", requirePermission("notifications.manage"), h(async (req, res) =>
+  res.json(await controls.setSwitch(param(req, "kind"), body(onBody, req).on, actor(req)))));

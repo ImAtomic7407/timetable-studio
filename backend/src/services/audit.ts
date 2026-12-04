@@ -31,6 +31,7 @@ export type AuditAction =
   | "qr_login_failed"
   | "qr_issue"
   | "qr_revoke"
+  | "qr_view"
   | "timetable.create"
   | "timetable.cells"
   | "timetable.config"
@@ -42,6 +43,16 @@ export type AuditAction =
   | "timetable.delete"
   | "timetable.generate"
   | "attendance.mark"
+  | "class_attendance.mark"
+  | "class_attendance.wrong_code"
+  | "library.bad_code"
+  | "library.visit_cancelled"
+  | "library.hours_given"
+  | "library.day_fixed"
+  | "students.bad_code"
+  | "student.code_renewed"
+  | "student.photo_set"
+  | "student.photo_removed"
   | "attendance.clear"
   | "cover.settings"
   | "cover.assign"
@@ -55,7 +66,66 @@ export type AuditAction =
   | "leave.add"
   | "leave.approve"
   | "leave.decline"
-  | "leave.cancel";
+  | "leave.cancel"
+  | "material.create"
+  | "material.update"
+  | "material.replace"
+  | "material.delete"
+  | "notice.create"
+  | "notice.update"
+  | "notice.delete"
+  | "homework.create"
+  | "homework.update"
+  | "homework.delete"
+  | "teacher.delete"
+  | "teacher.left"
+  | "teacher.back"
+  | "teacher.merge"
+  | "teacher.link"
+  | "face.enrol"
+  | "face.revoke"
+  | "face.device_add"
+  | "face.device_revoke"
+  | "face.settings"
+  | "face.sync_full"
+  | "face_login"
+  | "face_login_failed"
+  | "face_mark"
+  | "face_mark_failed"
+  | "face_login_register"
+  | "face_login_register_refused"
+  | "face_login_remove"
+  | "face_login_device_remove"
+  | "student.create"
+  | "student.update"
+  | "student.move"
+  | "student.deactivate"
+  | "student.reactivate"
+  | "student.leave"
+  | "student.passout"
+  | "student.return"
+  | "student.rollno"
+  | "student.account"
+  | "student.import"
+  | "studentField.create"
+  | "studentField.update"
+  | "studentField.archive"
+  | "studentField.restore"
+  | "studentField.delete"
+  | "membership.request"
+  | "membership.confirm"
+  | "membership.decline"
+  | "membership.end"
+  | "catalog.sync"
+  | "fieldRequest.create"
+  | "fieldRequest.close"
+  | "fieldRequest.answer"
+  | "doubt.pause"
+  | "timetable.access"
+  | "history.undo"
+  | "ui_text_changed"
+  | "ui_text_removed"
+  | "notification_switch_changed";
 
 
 export type AuditEntry = {
@@ -86,13 +156,43 @@ export async function recordAudit(entry: AuditEntry): Promise<void> {
   }
 }
 
-export type AuditQuery = { limit?: number; action?: string };
+export type AuditQuery = {
+  limit?: number;
+  /** One exact action, or a family ending in a dot, like "material." */
+  action?: string;
+  /** The id of the last row already shown: the next page starts just after it. */
+  before?: string;
+};
 
-export function listAudit(query: AuditQuery = {}) {
-  const limit = Math.min(Math.max(query.limit ?? 100, 1), 500);
-  return prisma.auditLog.findMany({
-    where: query.action ? { action: query.action } : undefined,
-    orderBy: { createdAt: "desc" },
+export type AuditRow = {
+  id: string;
+  action: string;
+  actorUserId: string | null;
+  actorName: string | null;
+  targetType: string | null;
+  targetId: string | null;
+  detail: unknown;
+  createdAt: Date;
+};
+
+/**
+ * One page of the trail, newest first, with people's names filled in. Never the
+ * whole log: at most 200 rows a call, and the next page is asked for with the
+ * last row's id as `before`.
+ */
+export async function listAudit(query: AuditQuery = {}): Promise<AuditRow[]> {
+  const limit = Math.min(Math.max(query.limit ?? 50, 1), 200);
+  const family = query.action?.endsWith(".");
+  const rows = await prisma.auditLog.findMany({
+    where: query.action
+      ? family ? { action: { startsWith: query.action } } : { action: query.action }
+      : undefined,
+    orderBy: [{ createdAt: "desc" }, { id: "desc" }],
     take: limit,
+    ...(query.before ? { cursor: { id: query.before }, skip: 1 } : {}),
   });
+  const ids = [...new Set(rows.map((r) => r.actorUserId).filter((x): x is string => !!x))];
+  const people = ids.length ? await prisma.user.findMany({ where: { id: { in: ids } }, select: { id: true, name: true } }) : [];
+  const nameOf = new Map(people.map((u) => [u.id, u.name]));
+  return rows.map((r) => ({ ...r, actorName: r.actorUserId ? nameOf.get(r.actorUserId) ?? null : null }));
 }

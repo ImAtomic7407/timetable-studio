@@ -123,11 +123,11 @@ describe("leave", () => {
     const dev = await authed(app);
     const registrar = await prisma.role.findUniqueOrThrow({ where: { key: "registrar" } });
     await dev.post("/api/users").send({ username: "reg", name: "Reg", roleId: registrar.id, password: "reg12345" });
-    const teacher = await prisma.teacher.create({ data: { employeeCode: "SARA", name: "Sara" } });
+    const teacher = await prisma.teacher.upsert({ where: { employeeCode: "SARA" }, create: { employeeCode: "SARA", name: "Sara" }, update: {} });
     const tRole = await prisma.role.findUniqueOrThrow({ where: { key: "teacher" } });
-    await dev.post("/api/users").send({ username: "sara", name: "Sara", roleId: tRole.id, password: "sara123", teacherId: teacher.id });
+    await dev.post("/api/users").send({ username: "sara", name: "Sara", roleId: tRole.id, password: "sara1234", teacherId: teacher.id });
     const reg = await loginToken(app, "reg", "reg12345");
-    const tea = await loginToken(app, "sara", "sara123");
+    const tea = await loginToken(app, "sara", "sara1234");
     const as = (t: string) => (r: request.Test) => r.set("Authorization", `Bearer ${t}`);
 
     expect((await as(tea)(request(app).get("/api/leave"))).status).toBe(403);

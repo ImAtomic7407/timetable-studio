@@ -23,7 +23,8 @@ export const DEFAULT_PERMISSIONS: PermissionMatrix = {
   dev: [
     "grid.edit", "grid.lock", "timetable.manage", "timetable.publish",
     "people.manage", "curriculum.manage", "resources.manage", "rules.manage",
-    "users.manage", "audit.view", "impersonate",
+    "users.manage", "audit.view", "impersonate", "students.manage", "students.view", "students.accounts", "students.contacts",
+    "students.settings", "students.memberships", "material.view",
   ],
   registrar: [],
   teacher: [],

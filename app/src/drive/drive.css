@@ -1,0 +1,111 @@
+/* The Google Drive tab (/drive.html). Colours only from tokens.css. */
+@import "../styles/tokens.css";
+
+*, *::before, *::after { box-sizing: border-box; }
+
+html, body { margin: 0; min-height: 100%; }
+
+body {
+  background: var(--bg);
+  color: var(--ink);
+  font: 400 1rem/1.5 "Public Sans", system-ui, -apple-system, sans-serif;
+  padding:
+    calc(env(safe-area-inset-top, 0px) + clamp(1.5rem, 8vh, 5rem))
+    max(1rem, env(safe-area-inset-right, 0px))
+    calc(env(safe-area-inset-bottom, 0px) + 2rem)
+    max(1rem, env(safe-area-inset-left, 0px));
+}
+
+.drive {
+  width: min(100%, 34rem);
+  margin-inline: auto;
+  display: grid;
+  gap: 1rem;
+}
+
+.drive-mark {
+  margin: 0;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: var(--ink-2);
+}
+.drive-mark span {
+  display: inline-grid;
+  place-items: center;
+  width: 1.75rem;
+  height: 1.75rem;
+  border-radius: 0.4rem;
+  background: var(--brand);
+  color: var(--on-brand);
+  font: 600 1.05rem/1 Fraunces, Georgia, serif;
+}
+
+h1 {
+  margin: 0.25rem 0 0;
+  font: 600 clamp(1.5rem, 1.1rem + 2vw, 2rem)/1.15 Fraunces, Georgia, serif;
+  letter-spacing: -0.01em;
+  text-wrap: balance;
+}
+
+.drive-say { margin: 0; color: var(--ink-2); min-height: 1.5em; text-wrap: pretty; }
+.drive-say[data-tone="bad"] { color: var(--danger); }
+.drive-say[data-tone="ok"] { color: var(--ok); font-weight: 600; }
+
+.drive-actions { display: flex; flex-wrap: wrap; gap: 0.75rem; }
+
+.drive-go, .drive-close {
+  min-height: 2.75rem;
+  padding: 0.6rem 1.25rem;
+  border-radius: 0.6rem;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+.drive-go {
+  border: 1px solid var(--brand);
+  background: var(--brand);
+  color: var(--on-brand);
+}
+.drive-go:hover:not(:disabled) { background: var(--brand-hover); border-color: var(--brand-hover); }
+.drive-go:disabled { opacity: 0.55; cursor: default; }
+.drive-close {
+  border: 1px solid var(--line-2);
+  background: var(--surface);
+  color: var(--ink);
+}
+.drive-close:hover { background: var(--surface-2); }
+.drive-go:focus-visible, .drive-close:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+
+.drive-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.5rem; }
+.drive-list:empty { display: none; }
+.drive-list li {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0.25rem 1rem;
+  padding: 0.65rem 0.85rem;
+  border: 1px solid var(--line);
+  border-radius: 0.6rem;
+  background: var(--surface);
+}
+.drive-name { font-weight: 600; overflow-wrap: anywhere; min-width: 0; }
+.drive-state { color: var(--mute); font-size: 0.875rem; }
+.drive-list li[data-tone="ok"] .drive-state { color: var(--ok); }
+.drive-list li[data-tone="bad"] { border-color: var(--danger); }
+.drive-list li[data-tone="bad"] .drive-state { color: var(--danger); }
+
+.drive-note {
+  margin: 0.5rem 0 0;
+  padding-top: 1rem;
+  border-top: 1px solid var(--line);
+  color: var(--mute);
+  font-size: 0.875rem;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .drive-go, .drive-close { transition: background-color 0.15s ease, border-color 0.15s ease; }
+}

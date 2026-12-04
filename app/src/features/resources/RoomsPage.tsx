@@ -20,10 +20,6 @@ export function RoomsPage() {
   return (
     <div className="page scroll">
       <h1>Rooms</h1>
-      <p className="lede">
-        A shared room can hold more than one class at once — that is how Kallam Hall takes the whole year
-        for assembly without the room-clash rule firing.
-      </p>
 
       <div className="table-wrap">
         <table className="data">

@@ -1,7 +1,8 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import request from "supertest";
-import { resetDomain, authed, loginToken, prisma } from "./helpers.js";
+import { resetDomain, authed, loginToken, prisma, teacherFields } from "./helpers.js";
 import { createApp } from "../src/http/server.js";
+import { createAccount } from "../src/services/accounts.js";
 import { issueQr } from "../src/services/qr.js";
 import { mon, publishSmallWeek, MONDAY as DATE } from "./weekFixture.js";
 import { changeTimes, dayView, gradeArrival, markByHand, scan } from "../src/services/attendance.js";
@@ -10,11 +11,9 @@ const app = createApp();
 
 /** A teacher account linked to Sara, with a card. Returns the QR payload and typed code. */
 async function saraCard() {
-  const teacher = await prisma.teacher.create({ data: { employeeCode: "SARA", name: "Sara" } });
+  const teacher = await prisma.teacher.upsert({ where: { employeeCode: "SARA" }, create: { employeeCode: "SARA", name: "Sara" }, update: {} });
   const role = await prisma.role.findUniqueOrThrow({ where: { key: "teacher" } });
-  const user = await prisma.user.create({
-    data: { username: "sara", name: "Sara", passwordHash: "x", roleId: role.id, teacherId: teacher.id },
-  });
+  const user = await createAccount({ username: "sara", name: "Sara", passwordHash: "x", roleId: role.id, owner: { kind: "TEACHER", teacherId: teacher.id } }, { id: true });
   return issueQr(user.id);
 }
 
@@ -78,7 +77,7 @@ describe("teacher attendance", () => {
     await publishSmallWeek();
     const teacher = await prisma.teacher.create({ data: { employeeCode: "NOBODY", name: "Nobody" } });
     const role = await prisma.role.findUniqueOrThrow({ where: { key: "teacher" } });
-    const user = await prisma.user.create({ data: { username: "nobody", name: "Nobody", passwordHash: "x", roleId: role.id, teacherId: teacher.id } });
+    const user = await createAccount({ username: "nobody", name: "Nobody", passwordHash: "x", roleId: role.id, owner: { kind: "TEACHER", teacherId: teacher.id } }, { id: true });
     const card = await issueQr(user.id);
     await expect(scan(card.payload, undefined, mon(9, 0))).rejects.toMatchObject({ code: "not_on_timetable" });
   });
@@ -118,7 +117,7 @@ describe("teacher attendance", () => {
     const registrar = await prisma.role.findUniqueOrThrow({ where: { key: "registrar" } });
     const teacher = await prisma.role.findUniqueOrThrow({ where: { key: "teacher" } });
     await dev.post("/api/users").send({ username: "reg", name: "Reg", roleId: registrar.id, password: "reg12345" });
-    await dev.post("/api/users").send({ username: "tea", name: "Tea", roleId: teacher.id, password: "tea12345" });
+    await dev.post("/api/users").send({ username: "tea", name: "Tea", roleId: teacher.id, password: "tea12345", ...(await teacherFields("teacher", "tea")) });
     const reg = await loginToken(app, "reg", "reg12345");
     const tea = await loginToken(app, "tea", "tea12345");
 
@@ -134,5 +133,73 @@ describe("teacher attendance", () => {
     expect(first.body.outcome).toBe("marked");
     const second = await request(app).post("/api/attendance/scan").set("Authorization", `Bearer ${reg}`).send({ code: card.payload });
     expect(second.body.outcome).toBe("already");
+  });
+});
+
+describe("teacher attendance holds up", () => {
+  it("refuses to mark a day that has not come yet, or an arrival later than now", async () => {
+    await publishSmallWeek();
+    await expect(markByHand({ teacherKey: "mr-rohan", date: "2026-09-22", at: "08:50" }, undefined, mon(12, 0)))
+      .rejects.toMatchObject({ status: 422, message: expect.stringMatching(/not come yet/) });
+    await expect(markByHand({ teacherKey: "mr-rohan", date: "2026-09-22", status: "on_leave" }, undefined, mon(12, 0)))
+      .rejects.toMatchObject({ status: 422 });
+    await expect(markByHand({ teacherKey: "mr-rohan", at: "15:00" }, undefined, mon(12, 0)))
+      .rejects.toMatchObject({ status: 422, message: expect.stringMatching(/later than now/) });
+    expect(await prisma.attendanceMark.count()).toBe(0);
+    // An earlier day at any time is a correction and stays allowed.
+    await markByHand({ teacherKey: "mr-rohan", date: "2026-09-19", at: "15:00" }, undefined, mon(12, 0));
+    expect(await prisma.attendanceMark.count()).toBe(1);
+  });
+
+  it("an office 'on time' carries no late minutes, and a change of times leaves the office's call alone", async () => {
+    await publishSmallWeek();
+    let view = await markByHand({ teacherKey: "mr-rohan", at: "09:30", status: "on_time", note: "Bus broke down" }, undefined, mon(10, 0));
+    expect(view.teachers.find((t) => t.key === "mr-rohan")).toMatchObject({ status: "on_time", minutesLate: 0 });
+    // Graded from the clock (no status given): follows the new times.
+    await markByHand({ teacherKey: "ms-sara", at: "09:05" }, undefined, mon(10, 0));
+    view = await changeTimes({ onTimeUntil: "08:45", date: DATE }, undefined, mon(10, 5));
+    expect(view.teachers.find((t) => t.key === "mr-rohan")).toMatchObject({ status: "on_time", minutesLate: 0 });
+    expect(view.teachers.find((t) => t.key === "ms-sara")).toMatchObject({ status: "late", minutesLate: 20 });
+  });
+
+  it("clearing a mark someone else just cleared is not an error", async () => {
+    await publishSmallWeek();
+    await markByHand({ teacherKey: "mr-rohan", at: "08:50" }, undefined, mon(9, 0));
+    await Promise.all([
+      markByHand({ teacherKey: "mr-rohan", status: "not_in" }, undefined, mon(9, 1)),
+      markByHand({ teacherKey: "mr-rohan", status: "not_in" }, undefined, mon(9, 1)),
+    ]);
+    expect(await prisma.attendanceMark.count()).toBe(0);
+  });
+
+  it("shows one person once even when two timetable names point at them, marked under either", async () => {
+    await publishSmallWeek();
+    const meena = await prisma.teacher.upsert({ where: { employeeCode: "MEENA" }, create: { employeeCode: "MEENA", name: "Meena" }, update: {} });
+    await prisma.teacherKey.upsert({ where: { key: "ms-meena" }, create: { key: "ms-meena", teacherId: meena.id }, update: { teacherId: meena.id } });
+    // Rohan's timetable name was merged into Meena (a duplicate entry for one person).
+    await prisma.teacherKey.upsert({ where: { key: "mr-rohan" }, create: { key: "mr-rohan", teacherId: meena.id }, update: { teacherId: meena.id } });
+    await markByHand({ teacherKey: "ms-meena", at: "08:50" }, undefined, mon(9, 0));
+    const view = await dayView(DATE, mon(9, 30));
+    const rows = view.teachers.filter((t) => t.key === "ms-meena" || t.key === "mr-rohan");
+    expect(rows).toHaveLength(1);
+    expect(rows[0].status).toBe("on_time");
+    expect(view.counts.total).toBe(2);
+    // Her classes under either name are hers: none need cover.
+    expect(view.needsCover.filter((c) => c.teacherKey === "ms-meena" || c.teacherKey === "mr-rohan")).toEqual([]);
+  });
+
+  it("leaves a teacher who has left off the desk list, but their classes still need cover", async () => {
+    await publishSmallWeek();
+    const rohan = await prisma.teacherKey.findUnique({ where: { key: "mr-rohan" } })
+      ?? { teacherId: (await prisma.teacher.create({ data: { employeeCode: "ROHAN", name: "Rohan" } })).id };
+    await prisma.teacherKey.upsert({ where: { key: "mr-rohan" }, create: { key: "mr-rohan", teacherId: rohan.teacherId }, update: {} });
+    await prisma.teacher.update({ where: { id: rohan.teacherId }, data: { status: "LEFT", leftOn: new Date("2026-09-20") } });
+    const view = await dayView(DATE, mon(8, 0));
+    expect(view.teachers.find((t) => t.key === "mr-rohan")).toBeUndefined();
+    expect(view.counts.total).toBe(2);
+    expect(view.needsCover.some((c) => c.teacherKey === "mr-rohan")).toBe(true);
+    // The day before they left, they are still listed.
+    const before = await dayView("2026-09-19", mon(8, 0));
+    expect(before.teachers.some((t) => t.key === "mr-rohan")).toBe(true);
   });
 });

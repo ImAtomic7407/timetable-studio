@@ -18,9 +18,9 @@ export function installCrashLog(onCrash?: () => void) {
   });
 }
 
-export function logServerStart(port: number) {
-  log.info("app.start", `Server listening on http://127.0.0.1:${port}`, {
-    port, pid: process.pid, node: process.version, boot: BOOT_ID, logDir: LOG_DIR,
+export function logServerStart(port: number, secure = false) {
+  log.info("app.start", `Server listening on ${secure ? "https" : "http"}://127.0.0.1:${port}`, {
+    port, secure, pid: process.pid, node: process.version, boot: BOOT_ID, logDir: LOG_DIR,
   });
 }
 

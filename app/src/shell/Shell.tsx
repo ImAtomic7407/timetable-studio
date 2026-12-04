@@ -1,10 +1,15 @@
-import { useEffect } from "react";
-import { useStore } from "../store/store";
+import { Activity, useEffect, useState, type ReactNode } from "react";
+import { watchTables } from "./stackTables";
+import { useStore, type Route } from "../store/store";
 import { SetupSealed } from "./SetupSealed";
 import { Sidebar } from "./Sidebar";
 import { TopBar } from "./TopBar";
+import { ThingCard } from "./ThingCard";
 import { Toasts } from "../ui/Toasts";
 import { useSide } from "../ui/Boot";
+import { useScrollMemory } from "../ui/scrollMemory";
+import { recent } from "../ui/places";
+import { useBackHome } from "../native/back";
 import { OverviewPage } from "../features/overview/OverviewPage";
 import { MyWeekPage } from "../features/teacher/MyWeekPage";
 import { ClassTimetablesPage } from "../features/teacher/ClassTimetablesPage";
@@ -29,11 +34,47 @@ import { MessagesPage } from "../features/ops/MessagesPage";
 import { ReportsPage } from "../features/ops/ReportsPage";
 import { UsersPage } from "../features/admin/UsersPage";
 import { AuditPage } from "../features/admin/AuditPage";
+import { StudyMaterialPage } from "../features/admin/StudyMaterialPage";
+import { StudentsPage } from "../features/students/StudentsPage";
+import { StudentCodesPage } from "../features/students/StudentCodesPage";
 import { LogsPage } from "../features/admin/LogsPage";
+import { RecordsPage } from "../features/records/RecordsPage";
+import { WordingPage } from "../features/wording/WordingPage";
+import { NotificationsPage } from "../features/notifications/NotificationsPage";
+import { LibraryDesk } from "../features/library/LibraryDesk";
+import { NoticeBoardPage } from "../features/notices/NoticeBoardPage";
 import { SettingsPage } from "../features/admin/SettingsPage";
 
+/** How many office pages are kept as they were left (filters, typed search, open rows) while hidden. */
+const KEEP_PAGES = 6;
+
+const PAGES: Record<Route, () => ReactNode> = {
+  overview: () => <OverviewPage />, myweek: () => <MyWeekPage />, classes: () => <ClassTimetablesPage />,
+  editor: () => <EditorPage />, timetables: () => <TimetablesPage />,
+  teachers: () => <TeachersPage />, preferences: () => <PreferencesPage />, eligibility: () => <EligibilityPage />,
+  streams: () => <StreamsPage />, sections: () => <SectionsPage />, subjects: () => <SubjectsPage />, batch: () => <BatchPage />,
+  rooms: () => <RoomsPage />,
+  rules: () => <RulesPage />, conflicts: () => <ConflictsPage />, variations: () => <VariationsPage />,
+  attendance: () => <AttendancePage />, records: () => <RecordsPage />, leave: () => <LeavePage />, myleave: () => <MyLeavePage />,
+  substitutions: () => <SubstitutionsPage />, messages: () => <MessagesPage />, reports: () => <ReportsPage />,
+  users: () => <UsersPage />, students: () => <StudentsPage />, studentcodes: () => <StudentCodesPage />,
+  material: () => <StudyMaterialPage />, notices: () => <NoticeBoardPage />, audit: () => <AuditPage />, wording: () => <WordingPage />, notifyctl: () => <NotificationsPage />, library: () => <LibraryDesk />,
+  logs: () => <LogsPage />, settings: () => <SettingsPage />,
+};
+
 export function Shell() {
-  const { route, sidebarMode, toggleSidebarWidth, toggleSidebarVisible, impersonating, stopImpersonating } = useStore();
+  const { route, home, goHome, allowedRoutes, sidebarMode, toggleSidebarWidth, toggleSidebarVisible, impersonating, stopImpersonating } = useStore();
+  const scroll = useScrollMemory(route);
+  const mainRef = scroll.box;
+  useEffect(() => (mainRef.current ? watchTables(mainRef.current) : undefined), [mainRef]);
+
+  // The phone's back button walks the trail of places first, then comes to the first page.
+  useBackHome(route === home, goHome);
+
+  /** The pages visited lately, newest first; they stay mounted (hidden) so coming back finds them as left. */
+  const [alive, setAlive] = useState<Route[]>([route]);
+  useEffect(() => setAlive((a) => recent(a, route, KEEP_PAGES)), [route]);
+  const shown = (alive.includes(route) ? alive : [route, ...alive]).filter((r) => allowedRoutes.includes(r));
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -48,23 +89,12 @@ export function Shell() {
 
   useSide("office");
 
-  const page = {
-    overview: <OverviewPage />, myweek: <MyWeekPage />, classes: <ClassTimetablesPage />,
-    editor: <EditorPage />, timetables: <TimetablesPage />,
-    teachers: <TeachersPage />, preferences: <PreferencesPage />, eligibility: <EligibilityPage />,
-    streams: <StreamsPage />, sections: <SectionsPage />, subjects: <SubjectsPage />, batch: <BatchPage />,
-    rooms: <RoomsPage />,
-    rules: <RulesPage />, conflicts: <ConflictsPage />, variations: <VariationsPage />,
-    attendance: <AttendancePage />, leave: <LeavePage />, myleave: <MyLeavePage />, substitutions: <SubstitutionsPage />, messages: <MessagesPage />, reports: <ReportsPage />,
-    users: <UsersPage />, audit: <AuditPage />, logs: <LogsPage />, settings: <SettingsPage />,
-  }[route];
-
   return (
-    <div className="shell" data-side={sidebarMode}>
+    <div className="shell" data-side={sidebarMode} data-ui-app="office" data-ui-place="shell">
       <Sidebar />
       {sidebarMode !== "hidden" && <button className="side-scrim" aria-label="Close menu" onClick={toggleSidebarVisible} />}
       <TopBar />
-      <main className="main">
+      <main className="main" data-ui-place={route} ref={mainRef} onScrollCapture={scroll.onScrollCapture}>
         {/* Remounts on every move so the thin gold line runs once per page change. */}
         <span className="route-bar" key={route} aria-hidden="true" />
         {impersonating && (
@@ -77,8 +107,11 @@ export function Shell() {
           </div>
         )}
         <SetupSealed />
-        {page}
+        {shown.map((r) => (
+          <Activity key={r} mode={r === route ? "visible" : "hidden"}>{PAGES[r]()}</Activity>
+        ))}
       </main>
+      <ThingCard />
       <Toasts />
     </div>
   );

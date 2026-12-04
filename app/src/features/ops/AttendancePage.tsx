@@ -1,15 +1,21 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useStore } from "../../store/store";
-import { isBackendDomain } from "../../data/domains/registry";
+import { getAuthPort, isBackendDomain } from "../../data/domains/registry";
 import { ApiError } from "../../data/api/apiClient";
 import { Icon } from "../../ui/Icon";
 import { useQrScanner } from "../auth/useQrScanner";
+import { CameraSwitch } from "../auth/CameraSwitch";
 import { softPing, unlockSound } from "./ping";
+import { useDeskFace, type DeskFaceView } from "../face/useDeskFace";
+import { encodeTemplate } from "../face/deviceKey";
+import { onThisComputer } from "../face/computer";
 import {
   attendanceApi, clock, STATUS_LABEL,
-  type AttendanceDay, type AttendanceTeacher, type NeedsCover, type TeacherStatus,
+  type AttendanceDay, type AttendanceTeacher, type DeskMarking, type NeedsCover, type ScanResult, type TeacherStatus,
 } from "./attendanceApi";
+import { scanLine } from "./deskResult";
 import { useLive } from "../../data/api/live";
+import { Person } from "../../shell/Person";
 
 /** How often the page asks the server again while it is open. */
 const REFRESH_MS = 60_000;
@@ -17,7 +23,7 @@ const REFRESH_MS = 60_000;
 const SAME_CARD_MS = 4000;
 
 type Flash =
-  | { kind: "marked" | "already"; name: string; line: string; at: number }
+  | { kind: "marked" | "already" | "test"; name: string; line: string; at: number }
   | { kind: "refused"; name: string; line: string; at: number };
 
 type StatusFilter = "all" | "not_in" | "in" | "on_leave";
@@ -28,15 +34,6 @@ const longDate = (date: string) => {
   const [y, m, d] = date.split("-").map(Number);
   return new Date(y, m - 1, d).toLocaleDateString(undefined, { weekday: "long", day: "numeric", month: "long" });
 };
-
-function arrivalLine(status: TeacherStatus, minutesLate: number, arrivedAt: string | null) {
-  const at = clock(arrivedAt);
-  if (status === "on_time") return `On time · ${at}`;
-  if (status === "late") return `Late ${minutesLate} min · ${at}`;
-  if (status === "half_day") return `Half day · ${at}`;
-  if (status === "on_leave") return "On leave today";
-  return "Not in yet";
-}
 
 /**
  * Teacher attendance. The registrar opens it at the entrance, presses Mark,
@@ -50,10 +47,7 @@ export function AttendancePage() {
     return (
       <div className="page scroll">
         <h1>Teacher attendance</h1>
-        <p className="lede">
-          Attendance is kept on the server, so everyone sees the same list. This copy of the app is running on
-          its own sample data — sign in against the server to mark attendance.
-        </p>
+        <p className="lede">Sign in on the college server to see this.</p>
       </div>
     );
   }
@@ -66,6 +60,11 @@ function Attendance({ goToCover }: { goToCover: () => void }) {
   const [marking, setMarking] = useState(false);
   const [flash, setFlash] = useState<Flash | null>(null);
   const [busyKey, setBusyKey] = useState<string | null>(null);
+  /** Face reading on this server: whether it is on, and which model the faces were saved with. */
+  const [faceInfo, setFaceInfo] = useState<{ available: boolean; modelVersion: string } | null>(null);
+  useEffect(() => {
+    getAuthPort().faceInfo().then(setFaceInfo, () => setFaceInfo(null));
+  }, []);
 
   /**
    * The page is the scrolling box, and every answer from the server replaces the
@@ -112,6 +111,16 @@ function Attendance({ goToCover }: { goToCover: () => void }) {
     return () => window.clearTimeout(id);
   }, [flash]);
 
+  const showResult = useCallback((r: ScanResult) => {
+    if (r.outcome === "marked") softPing();
+    setFlash({
+      kind: r.outcome,
+      name: r.teacher.name,
+      line: scanLine(r),
+      at: Date.now(),
+    });
+  }, []);
+
   const lastCard = useRef<{ code: string; t: number } | null>(null);
   const resumeRef = useRef<() => void>(() => {});
 
@@ -124,16 +133,7 @@ function Attendance({ goToCover }: { goToCover: () => void }) {
     }
     lastCard.current = { code, t: Date.now() };
     try {
-      const r = await attendanceApi.scan(code);
-      if (r.outcome === "marked") softPing();
-      setFlash({
-        kind: r.outcome,
-        name: r.teacher.name,
-        line: r.outcome === "already"
-          ? `Already marked at ${clock(r.arrivedAt)}`
-          : arrivalLine(r.status, r.minutesLate, r.arrivedAt),
-        at: Date.now(),
-      });
+      showResult(await attendanceApi.scan(code));
       void refresh();
     } catch (err) {
       setFlash({
@@ -146,13 +146,38 @@ function Attendance({ goToCover }: { goToCover: () => void }) {
       // A short breath before the camera reads again, so one card is one scan.
       window.setTimeout(() => resumeRef.current(), 900);
     }
-  }, [refresh]);
+  }, [refresh, showResult]);
 
-  const { videoRef, status: camera, errorMessage: cameraError, startCamera, resume } = useQrScanner(
+  const { videoRef, status: camera, errorMessage: cameraError, startCamera, resume, canSwitch, switching, switchCamera } = useQrScanner(
     (code) => void takeCard(code),
     marking,
   );
   resumeRef.current = resume;
+
+  const deskMarking: DeskMarking = day?.deskMarking ?? "card_or_face";
+  // Faces need the face reader on the server and a computer's processor; a phone at the desk reads cards.
+  const facesOn = deskMarking !== "card" && !!faceInfo?.available && onThisComputer();
+  const cardsOn = deskMarking !== "face";
+
+  const takeFace = useCallback(async (reads: Float32Array[]) => {
+    if (!faceInfo) return false;
+    try {
+      const r = await attendanceApi.face({ modelVersion: faceInfo.modelVersion, dtype: "f32", templates: reads.map(encodeTemplate) });
+      showResult(r);
+      void refresh();
+      return true;
+    } catch (err) {
+      setFlash({
+        kind: "refused",
+        name: "Not marked",
+        line: err instanceof ApiError ? err.message : `Could not reach the server: ${message(err)}`,
+        at: Date.now(),
+      });
+      return false;
+    }
+  }, [faceInfo, showResult, refresh]);
+
+  const face = useDeskFace({ videoRef, wanted: marking && facesOn, live: camera === "active", onReads: takeFace });
 
   const toggleMarking = () => {
     if (marking) {
@@ -220,16 +245,19 @@ function Attendance({ goToCover }: { goToCover: () => void }) {
                 <span>{cameraLine(marking, camera, cameraError)}</span>
               </div>
             )}
-            {camera === "active" && !flash && <div className="att-cam-frame" aria-hidden="true" />}
+            {camera === "active" && <div className={`att-cam-frame${flash ? " quiet" : ""}`} aria-hidden="true" />}
+            {camera === "active" && facesOn && <FaceLine view={face} />}
           </div>
+          <CameraSwitch status={camera} canSwitch={canSwitch} switching={switching} onSwitch={() => void switchCamera()} />
 
           <button className={`btn att-mark${marking ? " live" : " primary"}`} onClick={toggleMarking}
                   aria-pressed={marking}>
             {marking ? <><span className="att-live-dot" aria-hidden="true" />Marking…</> : <><Icon name="scan" />Mark</>}
           </button>
           <p className="att-desk-hint">
-            {marking ? "Press again to stop the camera." : "Starts the camera. Teachers show their card to be marked in."}
+            {marking ? "Press again to stop the camera." : `Starts the camera. ${deskLine(cardsOn, facesOn)}`}
           </p>
+          {faceInfo?.available && <DeskMarkingChoice value={deskMarking} onSaved={() => void refresh()} />}
 
           <div className="att-result" aria-live="polite">
             {flash ? (
@@ -245,13 +273,13 @@ function Attendance({ goToCover }: { goToCover: () => void }) {
             ) : (
               <div className="att-flash idle">
                 <div className="att-flash-line">
-                  {marking ? "Waiting for the next card." : "The last person marked will show here."}
+                  {marking ? "Waiting for the next teacher." : "The last person marked will show here."}
                 </div>
               </div>
             )}
           </div>
 
-          <CodeEntry onCode={(c) => void takeCard(c)} />
+          {cardsOn && <CodeEntry onCode={(c) => void takeCard(c)} />}
           <TimesEditor day={day} onSaved={applyDay} />
         </section>
 
@@ -280,6 +308,67 @@ function Attendance({ goToCover }: { goToCover: () => void }) {
       </div>
 
       <CoverList items={day.needsCover} onArrange={goToCover} />
+    </div>
+  );
+}
+
+function deskLine(cards: boolean, faces: boolean) {
+  if (cards && faces) return "Teachers show their card, or look into the box, to be marked in.";
+  if (faces) return "Teachers look into the box to be marked in.";
+  return "Teachers show their card to be marked in.";
+}
+
+/** One line over the foot of the picture: what the face reader wants, or that it is getting ready. */
+export function FaceLine({ view }: { view: DeskFaceView }) {
+  if (view.stage === "off") return null;
+  let text: string;
+  if (view.stage === "loading") {
+    const pct = view.progress && view.progress.fraction < 1 ? ` ${Math.round(view.progress.fraction * 100)}%` : "";
+    text = view.firstTime
+      ? `Getting the face reader ready${pct}. A one-off download on this computer; cards work meanwhile.`
+      : "Getting the face reader ready…";
+  } else if (view.stage === "failed") {
+    text = `Faces are not being read: ${view.message}. Cards still work.`;
+  } else {
+    text = view.hint;
+  }
+  return <div className={`att-face-line ${view.stage}`} role="status">{text}</div>;
+}
+
+const DESK_CHOICES: { value: DeskMarking; label: string }[] = [
+  { value: "card_or_face", label: "Card or face" },
+  { value: "card", label: "Card" },
+  { value: "face", label: "Face" },
+];
+
+/** How the college marks teachers at the desk. One tap; marking by hand from the list always works. */
+export function DeskMarkingChoice({ value, onSaved }: { value: DeskMarking; onSaved: () => void }) {
+  const [saving, setSaving] = useState<DeskMarking | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const choose = async (next: DeskMarking) => {
+    if (next === value || saving) return;
+    setSaving(next);
+    setError(null);
+    try {
+      await attendanceApi.deskMarking(next);
+      onSaved();
+    } catch (err) {
+      setError(message(err));
+    } finally {
+      setSaving(null);
+    }
+  };
+  return (
+    <div className="att-ways">
+      <span className="att-label" id="att-ways-label">Teachers are marked by</span>
+      <div className="segmented full" role="group" aria-labelledby="att-ways-label">
+        {DESK_CHOICES.map((c) => (
+          <button key={c.value} aria-pressed={(saving ?? value) === c.value} disabled={!!saving} onClick={() => void choose(c.value)}>
+            {c.label}
+          </button>
+        ))}
+      </div>
+      {error && <p className="att-ways-error">{error}</p>}
     </div>
   );
 }
@@ -491,7 +580,7 @@ function TeacherRow({ t, busy, onMark }: {
   return (
     <tr className={`att-row ${t.status}`}>
       <td className="name">
-        {t.name}
+        <Person kind="teacher" id={t.key}>{t.name}</Person>
         <span className="sub mono">{t.code}{t.streams.length ? ` · ${t.streams.join(", ")}` : ""}</span>
       </td>
       <td>
@@ -500,7 +589,7 @@ function TeacherRow({ t, busy, onMark }: {
         {t.arrivedAt && (
           <span className="sub mono">
             {clock(t.arrivedAt)}{t.status !== "on_time" && t.minutesLate ? ` · ${t.minutesLate} min late` : ""}
-            {t.method === "by_hand" ? " · by hand" : ""}
+            {t.method === "by_hand" ? " · by hand" : t.method === "face" ? " · by face" : ""}
           </span>
         )}
       </td>
@@ -555,7 +644,7 @@ function CoverList({ items, onArrange }: { items: NeedsCover[]; onArrange: () =>
                   <td className="mono">P{c.period} <span className="sub">{c.start}–{c.end}</span></td>
                   <td className="name">{c.sectionName}{c.roomName && <span className="sub">{c.roomName}</span>}</td>
                   <td>{c.subjectName}</td>
-                  <td>{c.teacherName}<span className="sub">{c.reason === "on_leave" ? "On leave" : "Not in yet"}</span></td>
+                  <td><Person kind="teacher" id={c.teacherKey}>{c.teacherName}</Person><span className="sub">{c.reason === "on_leave" ? "On leave" : "Not in yet"}</span></td>
                   <td><span className="att-status uncovered">Not covered</span></td>
                 </tr>
               ))}

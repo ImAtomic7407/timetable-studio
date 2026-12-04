@@ -5,6 +5,8 @@ import { Icon } from "../../ui/Icon";
 import { STAGE, type Timetable } from "../../domain/types";
 import { GenerateModal } from "./GenerateModal";
 import { PageName } from "../../shell/PageName";
+import { AccessModal } from "./AccessModal";
+import { listedNames, mayChangeTimetable } from "./editRights";
 
 const when = (iso: string) =>
   new Date(iso).toLocaleString(undefined, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
@@ -31,9 +33,9 @@ export function TimetablesPage() {
   const [name, setName] = useState("");
   const [note, setNote] = useState("");
   const [from, setFrom] = useState<string>("");
-  /** "" means "the same one the grid comes from". */
-  const [configFrom, setConfigFrom] = useState<string>("");
+  const [whole, setWhole] = useState(false);
   const [importSource, setImportSource] = useState<string>("");
+  const [choosing, setChoosing] = useState<Timetable | null>(null);
 
   if (!snap) return null;
   const filled = (t: Timetable) => Object.values(t.cells).filter((c) => c.subjectId).length;
@@ -44,11 +46,6 @@ export function TimetablesPage() {
   return (
     <div className="page scroll">
       <PageName route="timetables" />
-      <p className="lede">
-        Every timetable is a complete, named copy of the whole week — and of the setup it was
-        built from. It climbs three stages, and each one gives up a little more freedom in
-        exchange for being trustworthy.
-      </p>
 
       <div className="ladder">
         {LADDER.map((s, i) => (
@@ -65,7 +62,7 @@ export function TimetablesPage() {
       <div className="section-head">
         <h2>All copies</h2>
         <div className="rest">
-          {canManage && openIsDraft && (
+          {canManage && openIsDraft && mayChangeTimetable(activeTimetable) && (
             <button className="btn" onClick={() => { setImportSource(""); setImporting(true); }}>
               <Icon name="link" size={14} /> Import setup into “{activeTimetable?.name}”
             </button>
@@ -75,7 +72,7 @@ export function TimetablesPage() {
                   onClick={() => {
                     setName(""); setNote("");
                     setFrom(activeTimetable?.id ?? "");
-                    setConfigFrom("");
+                    setWhole(false);
                     setCreating(true);
                   }}>
             <Icon name="plus" size={14} /> New draft
@@ -102,6 +99,13 @@ export function TimetablesPage() {
                   {t.name}
                   {t.id === snap.activeTimetableId && <span className="pill gold" style={{ marginLeft: 8 }}>open</span>}
                   {t.note && <div className="muted" style={{ fontSize: 12, marginTop: 3 }}>{t.note}</div>}
+                  {t.access && t.status !== "published" && (
+                    <div className="muted" style={{ fontSize: 12, marginTop: 3 }}>
+                      {t.access.editAccess === "OPEN" ? "Anyone may change it"
+                        : t.access.editors.length ? `Changed by ${listedNames(t.access)}` : "Only the developer changes it"}
+                      {!t.access.canEdit && <span className="pill" style={{ marginLeft: 6 }}>view only</span>}
+                    </div>
+                  )}
                 </td>
                 <td>
                   <span className={`status ${t.status}`}>{t.status}</span>
@@ -114,7 +118,13 @@ export function TimetablesPage() {
                 <td className="mono muted">{when(t.updatedAt)}</td>
                 <td className="actions">
                   <button className="btn sm" onClick={() => openTimetable(t.id)}>Open</button>{" "}
-                  {canManage && (
+                  {canManage && t.access?.canChoose && t.status !== "published" && (
+                    <><button className="btn sm ghost" onClick={() => setChoosing(t)}>Who may change</button>{" "}</>
+                  )}
+                  {canManage && !mayChangeTimetable(t) && (
+                    <button className="btn sm ghost" onClick={() => { setName(`${t.name} copy`); setDuplicating(t); }}>Duplicate</button>
+                  )}
+                  {canManage && mayChangeTimetable(t) && (
                     <>
                       <button className="btn sm ghost" onClick={() => { setName(t.name); setRenaming(t); }}>Rename</button>{" "}
                       <button className="btn sm ghost" onClick={() => { setName(`${t.name} copy`); setDuplicating(t); }}>Duplicate</button>{" "}
@@ -152,14 +162,14 @@ export function TimetablesPage() {
 
       {creating && (
         <Modal title="New draft"
-               subtitle="Choose the week it starts from, and the setup it is built against — they need not be the same timetable."
+               subtitle="A draft is yours to try things in. Copy a timetable to start from its week and its setup, or start empty."
                onClose={() => setCreating(false)}
                footer={
                  <>
                    <button className="btn ghost" onClick={() => setCreating(false)}>Cancel</button>
                    <button className="btn primary"
                            onClick={async () => {
-                             await newDraft(name, { from: from || null, configFrom: configFrom || from || null, note });
+                             await newDraft(name, { from: from || null, configFrom: from || null, note, wholeCollege: whole });
                              setCreating(false);
                            }}>
                      Create draft
@@ -171,21 +181,28 @@ export function TimetablesPage() {
             <input autoFocus value={name} onChange={(e) => setName(e.target.value)} placeholder="Semester I — trial with fewer Saturday labs" />
           </label>
           <label className="field">
-            <span>Grid starts from</span>
-            <select value={from} onChange={(e) => setFrom(e.target.value)}>
-              <option value="">An empty grid</option>
-              {snap.timetables.map((t) => <option key={t.id} value={t.id}>{t.name} ({t.status})</option>)}
+            <span>Which classes</span>
+            <select value={whole ? "college" : "school"} onChange={(e) => setWhole(e.target.value === "college")}>
+              <option value="school">BCA only</option>
+              <option value="college">Whole college (BCA, B.Com, BSc)</option>
             </select>
+            {whole && (
+              <small className="muted">
+                Starts from the college setup with every stream's teachers, rooms and classes.
+                Generating it takes a few minutes.
+              </small>
+            )}
           </label>
           <label className="field">
-            <span>Setup imported from</span>
-            <select value={configFrom} onChange={(e) => setConfigFrom(e.target.value)}>
-              <option value="">Same as the grid above</option>
+            <span>Copy from</span>
+            <select value={from} disabled={whole} onChange={(e) => setFrom(e.target.value)}>
+              <option value="">Nothing: an empty week</option>
               {snap.timetables.map((t) => <option key={t.id} value={t.id}>{t.name} ({t.status})</option>)}
             </select>
             <small className="muted">
-              Teachers, rooms, subjects, per-class subjects and rules are copied in. Changing them
-              in this draft never touches the timetable they came from.
+              {from
+                ? "Its week, teachers, rooms, subjects, per-class subjects and rules are all copied in. Changing them here never touches the timetable they came from, and the draft can be generated again."
+                : "Starts with an empty week and the setup of the timetable that is open now."}
             </small>
           </label>
           <label className="field">
@@ -194,6 +211,8 @@ export function TimetablesPage() {
           </label>
         </Modal>
       )}
+
+      {choosing && <AccessModal timetable={choosing} onClose={() => setChoosing(null)} />}
 
       {importing && activeTimetable && (
         <Modal title={`Import a setup into “${activeTimetable.name}”`}

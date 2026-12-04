@@ -64,6 +64,13 @@ export const teacherCreate = z.object({
   maxConsecutivePeriods: posInt.optional(),
 });
 export const teacherUpdate = teacherCreate.partial();
+export const teacherLeft = z.object({
+  leftOn: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Give the date as YYYY-MM-DD"),
+  reason: z.string().max(200).nullish(),
+});
+export const teacherMerge = z.object({ into: nonEmpty });
+/** A timetable id ("english-dept") to point at this teacher. */
+export const teacherLink = z.object({ key: z.string().trim().min(1).max(100) });
 
 export const specializationSet = z.object({ subjectId: nonEmpty, tier: Tier });
 export const streamAssign = z.object({ streamId: nonEmpty, isPrimary: z.boolean().optional() });
@@ -79,20 +86,53 @@ export const availabilityCreate = z.object({
 const slug = z.string().trim().min(1).max(50).regex(/^[a-z][a-z0-9.\-]*$/,
   "must be lowercase letters, digits, dots or dashes");
 
+export const confirmBirthBody = z.object({ challenge: z.string().min(8).max(200), birthDate: z.string().min(1).max(40) });
+
 export const loginBody = z.object({
   username: nonEmpty,
-  password: z.string().min(1),
+  password: z.string().min(1).max(200),
+  /** Ask for the date of birth even on a known device. */
+  birthCheck: z.boolean().optional(),
 });
 
-export const qrLoginBody = z.object({ code: z.string().min(8).max(256) });
+export const qrLoginBody = z.object({ code: z.string().min(8).max(256), birthCheck: z.boolean().optional() });
 
+// ---- Face sign-in (design: docs/design-face-login.md) ----
+const b64 = z.string().min(8).max(4096).regex(/^[A-Za-z0-9+/_=-]+$/);
+const faceTemplates = z.array(b64).min(3).max(5);
+export const faceLoginBody = z.object({
+  nonce: z.string().min(8).max(200),
+  modelVersion: z.string().min(1).max(60),
+  dtype: z.enum(["f16", "f32"]),
+  templates: faceTemplates,
+  attempts: z.array(z.object({ deviceId: z.string().min(1).max(100), signature: b64 })).min(1).max(8),
+});
+export const faceRegisterBody = z.object({
+  password: z.string().min(1).max(200),
+  /** Ask for the date of birth even on a known device. */
+  birthCheck: z.boolean().optional(),
+  modelVersion: z.string().min(1).max(60),
+  dtype: z.enum(["f16", "f32"]),
+  templates: faceTemplates,
+  quality: z.number().min(0).max(1),
+  noticeVersion: z.string().min(1).max(60),
+  consent: z.literal(true),
+  deviceLabel: z.string().min(1).max(60),
+  publicKey: b64,
+});
+
+/** The developer setting a person's face: the developer's own password confirms it. */
+export const faceRegisterForBody = faceRegisterBody.omit({ password: true }).extend({
+  adminPassword: z.string().min(1).max(200),
+});
 
 export const userCreate = z.object({
   username: slug,
   name: nonEmpty,
   roleId: nonEmpty,
   teacherId: nonEmpty.nullish(),
-  password: z.string().min(6).optional(),
+  designation: z.string().trim().max(100).nullish(),
+  password: z.string().min(8).max(200).optional(),
 });
 export const userUpdate = z.object({
   name: nonEmpty.optional(),
@@ -125,4 +165,5 @@ export const ruleConfigWrite = z.object({
   weight: z.number().int().min(0).max(100),
   notes: z.string().nullish(),
   params: z.record(z.string(), z.number()).nullish(),
+  special: z.boolean().optional(),
 });

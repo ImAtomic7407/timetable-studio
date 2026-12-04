@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useStore } from "../../store/store";
-import { DEFAULT_RULES } from "../../domain/rules";
+import { DEFAULT_RULES, ruleIsSpecial } from "../../domain/rules";
 import { WEIGHT_BANDS, weightBand, type Rule } from "../../domain/types";
 import { getRulePort, isBackendDomain } from "../../data/domains/registry";
 import { PageName } from "../../shell/PageName";
@@ -65,7 +65,7 @@ function RuleBook() {
     setSavingDefaults(true);
     try {
       const port = getRulePort();
-      for (const r of rules) await port.update(r.id, { weight: r.weight, params: r.params, note: r.note });
+      for (const r of rules) await port.update(r.id, { weight: r.weight, params: r.params, note: r.note, special: ruleIsSpecial(r) });
       toast("New drafts will start from these rules", "ok");
     } catch (err) {
       toast(`Could not save the defaults — ${err instanceof Error ? err.message : String(err)}`, "bad");
@@ -125,11 +125,7 @@ function RuleBook() {
       <div className="page-head">
         <div>
           <PageName route="rules" />
-          <p className="lede">
-            <strong>100 means never broken</strong> — refused outright, whatever the rest of the week would gain
-            by it. Below that they argue, and breaking a rule at 75 to hold one at 85 is the right
-            answer rather than a compromise.
-          </p>
+          <p className="lede"><strong>100 means never broken.</strong></p>
         </div>
         <div className="page-head-tools" style={{ display: "flex", gap: 8, alignItems: "center" }}>
           {canSetDefaults && (
@@ -194,6 +190,7 @@ function RuleRow({ rule, canEdit, breaking, movedTo, onOpenConflicts, onPatch }:
 
   const t = tone(weight);
   const params = Object.keys(rule.params);
+  const special = ruleIsSpecial(rule);
   const commitWeight = () => {
     if (weight === rule.weight) return;
     setWasBefore(rule.weight);
@@ -216,6 +213,14 @@ function RuleRow({ rule, canEdit, breaking, movedTo, onOpenConflicts, onPatch }:
       <div className="rule-head">
         <h3>{rule.name}</h3>
         {movedTo && <span className="rule-moved">now {movedTo.toLowerCase()}</span>}
+        {/* Special: wherever this rule is broken, the break is shown in its own colour. */}
+        {canEdit ? (
+          <button className={`rule-special${special ? " on" : ""}`} aria-pressed={special}
+                  title={special ? "Breaks of this rule stand out in their own colour. Click to stop." : "Make breaks of this rule stand out in their own colour"}
+                  onClick={() => onPatch({ special: !special })}>
+            {special ? "Special rule" : "Mark special"}
+          </button>
+        ) : special && <span className="rule-special on">Special rule</span>}
         {canEdit && !editing && !note.trim() && (
           <button className="rule-add-note" onClick={() => setEditing(true)}>Add a note</button>
         )}

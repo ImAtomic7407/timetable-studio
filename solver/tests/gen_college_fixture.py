@@ -1,7 +1,7 @@
 """
 Generate a full-college-scale fixture for stress-testing.
 
-Target dimensions (a full-college stress test):
+Target dimensions (documented in cross-session memory /areas/college-timetable-system.md):
   ~45 professors, 5 streams (BCA, BBA, B.Com, BMC, B.Stat), 3-year programs,
   section counts decreasing year-wise (year 1 largest, year 3 smallest),
   Mon-Fri × 5 + Sat × 4 = 29 periods per week per section,

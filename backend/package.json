@@ -1,7 +1,7 @@
 {
   "name": "college-timetable-backend",
   "version": "0.1.0",
-  "description": "API + WebSocket layer for the college timetable generator. Calls a separate Python CP-SAT worker to solve; this is CRUD/config/live-push only.",
+  "description": "API + WebSocket layer for the Demo University Rivertown timetable generator. Calls a separate Python CP-SAT worker to solve; this is CRUD/config/live-push only.",
   "private": true,
   "main": "index.js",
   "scripts": {
@@ -11,7 +11,7 @@
     "prisma:migrate:dev": "prisma migrate dev",
     "prisma:studio": "prisma studio",
     "db:seed": "prisma db seed",
-    "db:reset": "prisma migrate reset",
+    "db:reset": "prisma migrate reset && prisma db seed",
     "test": "node scripts/with-embedded-pg.mjs npx vitest run",
     "dev": "tsx watch src/index.ts",
     "start": "tsx src/index.ts",
@@ -23,10 +23,11 @@
     "users:provision": "tsx scripts/provision-users.mts",
     "qr:cards": "tsx scripts/qr-cards.mts",
     "qr:check": "tsx scripts/qr-check.mts",
-    "logs": "tsx scripts/logs.mts"
-  },
-  "prisma": {
-    "seed": "tsx prisma/seed.ts"
+    "qr:reissue": "tsx scripts/qr-reissue.mts",
+    "passwords:close-demo": "tsx scripts/close-demo-passwords.mts",
+    "seed:students": "tsx scripts/seed-demo-students.mts",
+    "logs": "tsx scripts/logs.mts",
+    "db:backup": "tsx scripts/backup.mts"
   },
   "devDependencies": {
     "@types/cors": "^2.8.19",
@@ -35,7 +36,7 @@
     "@types/supertest": "^7.2.1",
     "@types/ws": "^8.18.1",
     "embedded-postgres": "^18.4.0-beta.17",
-    "prisma": "6.19.3",
+    "prisma": "7.10.1",
     "supertest": "^7.2.2",
     "ts-node": "^10.9.2",
     "tsx": "^4.23.13",
@@ -43,21 +44,22 @@
     "vitest": "^5.0.0"
   },
   "dependencies": {
-    "@prisma/client": "6.19.3",
+    "@prisma/adapter-pg": "7.10.1",
+    "@prisma/client": "7.10.1",
     "@types/bcryptjs": "^2.4.6",
     "bcryptjs": "^3.0.3",
     "cors": "^2.8.6",
     "express": "^5.2.1",
     "helmet": "^8.3.0",
     "qrcode-generator": "^2.0.4",
+    "sharp": "0.35.5",
     "ws": "^8.21.3",
     "zod": "^4.5.4"
   },
   "allowScripts": {
     "@embedded-postgres/darwin-arm64@18.4.0-beta.17": true,
-    "@prisma/client@6.19.3": true,
-    "@prisma/engines@6.19.3": true,
     "esbuild@0.28.2": true,
-    "prisma@6.19.3": true
+    "@prisma/engines@7.10.1": true,
+    "prisma@7.10.1": true
   }
 }

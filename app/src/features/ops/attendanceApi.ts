@@ -22,7 +22,7 @@ export type AttendanceTeacher = {
   status: TeacherStatus;
   arrivedAt: string | null;
   minutesLate: number;
-  method: "scan" | "typed_code" | "by_hand" | null;
+  method: "scan" | "typed_code" | "by_hand" | "face" | null;
   /** Approved leave that day, if any. */
   leave: "full" | "first_half" | "second_half" | null;
   classes: DayPeriod[];
@@ -47,10 +47,15 @@ export type AttendanceDay = {
   counts: Record<TeacherStatus, number> & { total: number };
   teachers: AttendanceTeacher[];
   needsCover: NeedsCover[];
+  deskMarking: DeskMarking;
 };
 
+/** How teachers are marked at the desk. Marking by hand from the list always works. */
+export type DeskMarking = "card" | "face" | "card_or_face";
+
 export type ScanResult = {
-  outcome: "marked" | "already";
+  /** "test": the developer's face, recognised and not stored. */
+  outcome: "marked" | "already" | "test";
   teacher: { key: string; name: string };
   status: TeacherStatus;
   arrivedAt: string | null;
@@ -64,6 +69,11 @@ export const attendanceApi = {
   scan: (code: string) => apiRequest<ScanResult>("/api/attendance/scan", post({ code })),
   mark: (input: { teacherKey: string; status?: TeacherStatus; at?: string; date?: string }) =>
     apiRequest<AttendanceDay>("/api/attendance/marks", post(input)),
+  /** Two reads of the face in the box. Only the name and arrival come back. */
+  face: (body: { modelVersion: string; dtype: "f32"; templates: string[] }) =>
+    apiRequest<ScanResult>("/api/attendance/face", post(body)),
+  deskMarking: (deskMarking: DeskMarking) =>
+    apiRequest<{ deskMarking: DeskMarking }>("/api/attendance/desk-marking", { method: "PUT", body: JSON.stringify({ deskMarking }) }),
   times: (change: Partial<Times> & { date?: string; reset?: boolean }) =>
     apiRequest<AttendanceDay>("/api/attendance/times", { method: "PATCH", body: JSON.stringify(change) }),
 };

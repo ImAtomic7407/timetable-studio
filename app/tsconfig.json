@@ -17,8 +17,9 @@
     "baseUrl": ".",
     "paths": {
       "@core/*": ["../shared/timetable-core/src/*"],
-      "@core": ["../shared/timetable-core/src/index.ts"]
+      "@core": ["../shared/timetable-core/src/index.ts"],
+      "@face/*": ["../shared/face-engine/*"]
     }
   },
-  "include": ["src", "../shared/timetable-core/src"]
+  "include": ["src", "../shared/timetable-core/src", "../shared/face-engine/engine.d.ts"]
 }

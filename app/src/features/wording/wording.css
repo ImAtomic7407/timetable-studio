@@ -1,0 +1,39 @@
+/* Wording studio: the corner button, the edit box and the Words page. Colours from tokens only. */
+[data-ui-hidden] { display: none !important; }
+
+.wd-fab {
+  position: fixed; z-index: 90; left: max(12px, env(safe-area-inset-left, 0px));
+  bottom: calc(76px + env(safe-area-inset-bottom, 0px));
+  border: 1px solid var(--line-2); border-radius: 999px; padding: 8px 14px; font-size: 13px; font-weight: 600;
+  background: var(--surface); color: var(--ink); box-shadow: var(--shadow);
+}
+.wd-fab[aria-pressed="true"] { background: var(--accent); border-color: var(--accent-line); color: var(--on-accent); }
+@media screen and (min-width: 900px) { .wd-fab { bottom: calc(14px + env(safe-area-inset-bottom, 0px)); } }
+/* The office's bottom-left corner is the account footer (name, sign-out): there the button sits on the right. */
+body:has(.shell) .wd-fab {
+  left: auto; right: max(16px, env(safe-area-inset-right, 0px)); bottom: calc(16px + env(safe-area-inset-bottom, 0px));
+}
+body:has(.wd-fab) .toasts { bottom: calc(64px + env(safe-area-inset-bottom, 0px)); }
+
+/* While editing, what can be changed is outlined in gold. */
+[data-ui-editing] [data-ui-hover] { outline: 2px solid var(--accent); outline-offset: 2px; cursor: text; }
+[data-ui-editing] body { cursor: crosshair; }
+
+.wd-box {
+  position: fixed; z-index: 100; margin: 0; width: min(380px, calc(100vw - 16px)); max-height: calc(100dvh - 16px); overflow: auto;
+  padding: 16px; border: 1px solid var(--line-2); border-radius: var(--r-md, 10px);
+  background: var(--surface); color: var(--ink); box-shadow: var(--shadow-lg);
+}
+.wd-box:not([open]) { display: none; }
+.wd-h { margin: 0 0 10px; font-size: 15px; }
+.wd-built { margin: 0 0 12px; padding: 8px 10px; border-radius: 8px; background: var(--surface-2); overflow-wrap: anywhere; }
+.wd-label { display: block; margin: 0 0 4px; padding: 0; font-size: 12px; font-weight: 600; color: var(--ink-2); }
+.wd-box .input { width: 100%; box-sizing: border-box; }
+.wd-scope { display: flex; flex-wrap: wrap; gap: 4px 16px; margin: 12px 0 0; padding: 0; border: 0; }
+.wd-scope legend { width: 100%; }
+.wd-scope label { display: inline-flex; align-items: center; gap: 6px; min-height: 28px; }
+.wd-err { margin: 10px 0 0; color: var(--danger); font-size: 13px; }
+.wd-btns { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
+
+.wd-table td { vertical-align: top; overflow-wrap: anywhere; }
+.wd-actions { white-space: nowrap; display: flex; gap: 6px; flex-wrap: wrap; }

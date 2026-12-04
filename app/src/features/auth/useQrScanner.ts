@@ -1,5 +1,6 @@
-import { useEffect, useRef, useState, useCallback } from "react";
+import { useEffect, useRef, useCallback } from "react";
 import { decodeQr, warmUpDecoder } from "./qrDecoder";
+import { useCamera, type CameraStatus } from "./useCamera";
 
 declare global {
   interface Window {
@@ -12,14 +13,7 @@ declare global {
   }
 }
 
-export type ScannerStatus =
-  | "off"
-  | "starting"
-  | "active"
-  | "denied"
-  | "unavailable"
-  | "insecure"
-  | "error";
+export type ScannerStatus = CameraStatus;
 
 /**
  * Longest edge handed to the decoder. Bigger keeps more pixels per module,
@@ -30,116 +24,21 @@ const SCAN_EDGE = 900;
 const CROP = 0.55;
 
 export function useQrScanner(onDecode: (code: string) => void, active: boolean) {
-  const videoRef = useRef<HTMLVideoElement | null>(null);
-  const [status, setStatus] = useState<ScannerStatus>("off");
-  const [errorMessage, setErrorMessage] = useState<string | null>(null);
-  const [stream, setStream] = useState<MediaStream | null>(null);
+  // A card is held up to the back camera; compile the decoder while it warms up,
+  // so the very first frame is read as quickly as every frame after it.
+  const camera = useCamera({
+    prefer: "environment",
+    storageKey: "qr",
+    fallback: "You can enter the code below instead.",
+    beforeStart: warmUpDecoder,
+  });
+  const { videoRef, status, stopCamera } = camera;
   const isDecodingRef = useRef(false);
 
   /** Let the panel scan again after a code was rejected. */
   const resume = useCallback(() => {
     isDecodingRef.current = false;
   }, []);
-
-  const stopCamera = useCallback(() => {
-    setStream((current) => {
-      current?.getTracks().forEach((t) => t.stop());
-      return null;
-    });
-    if (videoRef.current) videoRef.current.srcObject = null;
-    setStatus("off");
-    setErrorMessage(null);
-    isDecodingRef.current = false;
-  }, []);
-
-  const startCamera = useCallback(async () => {
-    // Compile the decoder while the camera is warming up, so the very first
-    // frame is read as quickly as every frame after it.
-    warmUpDecoder();
-
-    if (!navigator.mediaDevices?.getUserMedia) {
-      // A page served over plain HTTP from anything but localhost gets no camera at all.
-      const secure = window.isSecureContext;
-      setStatus(secure ? "unavailable" : "insecure");
-      setErrorMessage(
-        secure
-          ? "This browser does not support camera access."
-          : "Camera access needs HTTPS (or localhost). Use the code below instead.",
-      );
-      return;
-    }
-
-    setStatus("starting");
-    setErrorMessage(null);
-
-    // Ask for real resolution: at 640x480 a code on a phone screen is too few pixels
-    // per module to decode. Fall back through progressively weaker constraints.
-    const attempts: MediaStreamConstraints[] = [
-      { video: { facingMode: { ideal: "environment" }, width: { ideal: 1920 }, height: { ideal: 1080 } } },
-      { video: { facingMode: { ideal: "environment" }, width: { ideal: 1280 }, height: { ideal: 720 } } },
-      { video: true },
-    ];
-
-    let media: MediaStream | null = null;
-    let lastError: unknown = null;
-    for (const constraints of attempts) {
-      try {
-        media = await navigator.mediaDevices.getUserMedia(constraints);
-        break;
-      } catch (err) {
-        lastError = err;
-        // A refusal is the user's answer, not a constraint problem — don't retry it.
-        const name = (err as { name?: string }).name;
-        if (name === "NotAllowedError" || name === "PermissionDeniedError") break;
-      }
-    }
-
-    if (!media) {
-      const error = lastError as { name?: string; message?: string };
-      if (error?.name === "NotAllowedError" || error?.name === "PermissionDeniedError") {
-        setStatus("denied");
-        setErrorMessage("Camera permission was denied. Allow it in your browser, or enter the code below.");
-      } else if (error?.name === "NotFoundError" || error?.name === "DevicesNotFoundError") {
-        setStatus("unavailable");
-        setErrorMessage("No camera found on this device.");
-      } else {
-        setStatus("error");
-        setErrorMessage(error?.message || "Could not start the camera.");
-      }
-      return;
-    }
-
-    // Hold the focus close, where the card is. Unsupported on most webcams — ignore.
-    try {
-      const track = media.getVideoTracks()[0];
-      const caps = track.getCapabilities?.() as { focusMode?: string[] } | undefined;
-      if (caps?.focusMode?.includes("continuous")) {
-        await track.applyConstraints({ advanced: [{ focusMode: "continuous" }] } as unknown as MediaTrackConstraints);
-      }
-    } catch {
-      /* focus control is a bonus, never a requirement */
-    }
-
-    setStream(media);
-    setStatus("active");
-  }, []);
-
-  /**
-   * Attach the stream in its own effect. Doing it inside startCamera raced the
-   * render: the <video> may not exist yet, and a missed assignment left the
-   * camera running with a blank box and a decoder that never saw a frame.
-   */
-  useEffect(() => {
-    const video = videoRef.current;
-    if (!video || !stream) return;
-    video.srcObject = stream;
-    video.play().catch(() => {
-      /* autoplay refusal — the muted+playsInline video recovers on its own */
-    });
-    return () => {
-      video.srcObject = null;
-    };
-  }, [stream]);
 
   useEffect(() => {
     if (!active || status !== "active") return;
@@ -255,11 +154,11 @@ export function useQrScanner(onDecode: (code: string) => void, active: boolean) 
   }, [active, status, onDecode]);
 
   useEffect(() => {
-    if (!active) stopCamera();
+    if (!active) {
+      stopCamera();
+      isDecodingRef.current = false;
+    }
   }, [active, stopCamera]);
 
-  // Release the camera when the sign-in screen goes away.
-  useEffect(() => () => stopCamera(), [stopCamera]);
-
-  return { videoRef, status, errorMessage, startCamera, stopCamera, resume };
+  return { ...camera, resume };
 }

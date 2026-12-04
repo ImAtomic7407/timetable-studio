@@ -1,4 +1,5 @@
 import { PERMISSIONS, type Permission, type Role, type User } from "../../../domain/types";
+import { isThemePref } from "../../../store/theme";
 
 export type BackendSafeUser = {
   id: string;
@@ -7,6 +8,9 @@ export type BackendSafeUser = {
   isActive: boolean;
   teacherId: string | null;
   teacherCode?: string | null;
+  mustChangePassword?: boolean;
+  /** "light", "dark" or "auto"; missing on an older server. */
+  theme?: string;
   lastLoginAt: string | Date | null;
   createdAt: string | Date;
   role: { id: string; key: string; name: string };
@@ -16,20 +20,22 @@ export type BackendLoginResult = {
   token: string;
   user: BackendSafeUser;
   permissions: string[];
+  /** Signs the marks this phone keeps while away (only when the phone sent its device id). */
+  markKey?: string;
 };
 
+/**
+ * The built-in role closest to a server role. A role made in the role builder
+ * gets its tabs from its permissions, so this only picks the sidebar's wording:
+ * teacher if a teacher is behind the account, office otherwise.
+ */
+export function builtInRole(key: string, isTeacher: boolean): Role {
+  if (key === "dev" || key === "registrar" || key === "teacher") return key;
+  return isTeacher ? "teacher" : "registrar";
+}
+
 export function toAppUser(safeUser: BackendSafeUser): User {
-  let role: Role = "teacher";
-  if (
-    safeUser.role.key === "dev" ||
-    safeUser.role.key === "registrar" ||
-    safeUser.role.key === "teacher"
-  ) {
-    role = safeUser.role.key as Role;
-  } else {
-    // TODO(wiring): the backend supports arbitrary roles; the app's Role union does not yet. Widening it is a later slice.
-    role = "teacher";
-  }
+  const role = builtInRole(safeUser.role.key, Boolean(safeUser.teacherId));
 
   return {
     id: safeUser.id,
@@ -37,13 +43,15 @@ export function toAppUser(safeUser: BackendSafeUser): User {
     name: safeUser.name,
     email: "", // TODO(wiring): email not stored on backend user account
     role,
+    roleKey: safeUser.role.key,
+    roleName: safeUser.role.name,
     passwordHash: "", // TODO(wiring): password hash is not exposed to frontend
-    mustChangePassword: false, // TODO(wiring): mustChangePassword flag is not present on backend user
+    mustChangePassword: Boolean(safeUser.mustChangePassword),
     teacherId: safeUser.teacherId,
     teacherCode: safeUser.teacherCode ?? null,
     lastLoginAt: safeUser.lastLoginAt ? new Date(safeUser.lastLoginAt).toISOString() : null,
     active: safeUser.isActive,
-    theme: "light", // TODO(wiring): theme preference is local state, not stored on backend user
+    theme: isThemePref(safeUser.theme) ? safeUser.theme : "auto",
   };
 }
 
@@ -72,6 +80,13 @@ const PERMISSION_MAP: Record<string, Permission[]> = {
   "rules.manage": ["rules.manage"],
   "leave.approve": ["leave.approve"],
   "leave.request": ["leave.request"],
+  "students.manage": ["students.manage", "students.view"],
+  "students.read": ["students.view"],
+  "students.accounts": ["students.accounts"],
+  "students.contacts": ["students.contacts"],
+  "students.settings": ["students.settings"],
+  "students.memberships": ["students.memberships"],
+  "material.view": ["material.view"],
 };
 
 /** What the signed-in person may actually do, as the app understands it. */

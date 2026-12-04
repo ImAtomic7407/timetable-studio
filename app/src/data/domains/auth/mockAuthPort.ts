@@ -1,7 +1,7 @@
 import { adapter } from "../../adapter";
 import { can, defaultPasswordFor, hashPassword } from "../../../domain/auth";
 import { PERMISSIONS, type Permission, type User } from "../../../domain/types";
-import type { AuthPort, QrStatus, SignInResult } from "./authPort";
+import type { AuthPort, FaceInfo, FaceRegisteredRow, IssuedCard, OwnFaceStatus, QrStatus, SignInResult } from "./authPort";
 
 /** Without a backend, the app's own matrix is the authority on what a role holds. */
 async function localPermissions(user: User): Promise<Permission[]> {
@@ -19,13 +19,43 @@ export class MockAuthPort implements AuthPort {
     // No server session to end.
   }
 
-  /** A person's own card, same shape as the admin view of it. */
-  async myQrStatus(): Promise<QrStatus> {
-    return { hasCredential: false, issuedAt: null, lastUsedAt: null };
+  /** Face sign-in needs the server to decide, so without one it is simply off. */
+  async signInWithFace(): Promise<SignInResult> {
+    return { ok: false, error: "Face sign-in needs the backend — sign in with your username" };
+  }
+  async faceInfo(): Promise<FaceInfo> {
+    return { available: false, modelVersion: "" };
+  }
+  async faceChallenge(): Promise<{ nonce: string }> {
+    throw new Error("Face sign-in needs the backend");
+  }
+  async myFaceStatus(): Promise<OwnFaceStatus> {
+    return { available: false, blockedBecause: null, defaultPassword: false, registered: false, modelVersion: "", noticeVersion: "", devices: [] };
+  }
+  async registerMyFace(): Promise<{ deviceId: string }> {
+    throw new Error("Face sign-in needs the backend");
+  }
+  async removeMyFace(): Promise<void> {}
+  async forgetMyFaceDevice(): Promise<void> {}
+  async faceRegistered(): Promise<FaceRegisteredRow[]> {
+    return [];
+  }
+  async removeFaceOf(): Promise<void> {}
+  async registerFaceFor(): Promise<{ deviceId: string }> {
+    throw new Error("Face sign-in needs the backend");
   }
 
-  async issueMyQr(): Promise<{ payload: string }> {
+  /** A person's own card, same shape as the admin view of it. */
+  async myQrStatus(): Promise<QrStatus> {
+    return { hasCredential: false, issuedAt: null, lastUsedAt: null, canShow: false };
+  }
+
+  async issueMyQr(): Promise<IssuedCard> {
     throw new Error("Issuing your own card needs the backend");
+  }
+
+  async viewMyQr(): Promise<IssuedCard | null> {
+    return null;
   }
 
   async signInWithPassword(username: string, password: string): Promise<SignInResult> {
@@ -54,6 +84,11 @@ export class MockAuthPort implements AuthPort {
    * refused outside a dev build. A real deployment signs in by QR only with
    * `auth` pointed at the backend, where the code is a hashed one-off secret.
    */
+  /** The demo data has no dates of birth to ask for. */
+  async confirmBirth(): Promise<SignInResult> {
+    return { ok: false, error: "Invalid username or password" };
+  }
+
   async signInWithQr(code: string): Promise<SignInResult> {
     if (!import.meta.env.DEV) {
       return { ok: false, error: "QR sign-in needs the backend — sign in with your username" };
@@ -80,16 +115,24 @@ export class MockAuthPort implements AuthPort {
       hasCredential: Boolean(user?.qrCode),
       issuedAt: user?.qrCode ? new Date().toISOString() : null,
       lastUsedAt: user?.lastLoginAt ?? null,
+      canShow: Boolean(user?.qrCode),
     };
   }
 
-  async issueQr(userId: string): Promise<{ payload: string }> {
+  async viewQr(userId: string): Promise<IssuedCard | null> {
+    const snap = await adapter.load();
+    const user = snap.users.find((u) => u.id === userId);
+    if (!user?.qrCode) return null;
+    return { credentialId: userId, payload: user.qrCode, cardCode: "", issuedAt: new Date().toISOString() };
+  }
+
+  async issueQr(userId: string): Promise<IssuedCard> {
     const snap = await adapter.load();
     const payload = `CTSDEV1:${userId}`;
     await adapter.save({
       users: snap.users.map((u) => (u.id === userId ? { ...u, qrCode: payload } : u)),
     });
-    return { payload };
+    return { credentialId: userId, payload, cardCode: "", issuedAt: new Date().toISOString() };
   }
 
   async revokeQr(userId: string): Promise<void> {

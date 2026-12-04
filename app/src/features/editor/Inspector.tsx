@@ -5,11 +5,11 @@ import { Icon, type IconName } from "../../ui/Icon";
 
 export type PanelTab = "view" | "slot" | "find" | "rules";
 
-const TABS: { id: PanelTab; icon: IconName; label: string; sub: string }[] = [
-  { id: "view", icon: "grid", label: "View", sub: "What the grid shows, and what it paints." },
-  { id: "slot", icon: "tune", label: "Slot", sub: "Edit the slot you have selected." },
-  { id: "find", icon: "search", label: "Find", sub: "Light up the slots you care about." },
-  { id: "rules", icon: "alert", label: "Rules", sub: "Everything the rule engine flagged." },
+const TABS: { id: PanelTab; icon: IconName; label: string }[] = [
+  { id: "view", icon: "grid", label: "View" },
+  { id: "slot", icon: "tune", label: "Slot" },
+  { id: "find", icon: "search", label: "Find" },
+  { id: "rules", icon: "alert", label: "Rules" },
 ];
 
 const LAYOUTS: { id: "wall" | "section" | "teacher"; icon: IconName; label: string; hint: string }[] = [
@@ -22,8 +22,8 @@ const OVERLAYS: { id: Overlay; label: string; colour: string }[] = [
   { id: "conflicts", label: "Rule conflicts", colour: "var(--danger)" },
   { id: "labs", label: "Lab sessions", colour: "var(--info)" },
   { id: "free", label: "Free periods", colour: "var(--mute)" },
-  { id: "rooms", label: "Room names", colour: "var(--gold)" },
-  { id: "locked", label: "Locked slots", colour: "var(--gold-bright)" },
+  { id: "rooms", label: "Room names", colour: "var(--brand-text)" },
+  { id: "locked", label: "Locked slots", colour: "var(--brand)" },
 ];
 
 export function Inspector({ tab, setTab, open, setOpen }: {
@@ -91,6 +91,9 @@ export function Inspector({ tab, setTab, open, setOpen }: {
 
   const cellViolations = key ? violationsByCell.get(key) ?? [] : [];
   const hard = violations.filter((v) => v.severity === "hard").length;
+  const special = violations.filter((v) => v.special).length;
+  // Breaks of special rules come first, so they are never below the fold.
+  const specialFirst = special ? [...violations].sort((a, b) => Number(!!b.special) - Number(!!a.special)) : violations;
   const meta = TABS.find((t) => t.id === shownTab)!;
 
   const toggleOverlay = (id: Overlay) => {
@@ -107,7 +110,6 @@ export function Inspector({ tab, setTab, open, setOpen }: {
         <div className="inspect-panel">
           <header className="inspect-head">
             <h3>{meta.label}</h3>
-            <p>{meta.sub}</p>
           </header>
 
           <div className="inspect-body scroll">
@@ -252,7 +254,9 @@ export function Inspector({ tab, setTab, open, setOpen }: {
                     <div style={{ marginTop: 4 }}>
                       <span className="ctl-label">What the rules say</span>
                       {cellViolations.map((v, i) => (
-                        <p key={i} className={`note ${v.severity === "hard" ? "bad" : "warn"}`}>{v.message}</p>
+                        <p key={i} className={`note ${v.special ? "special" : v.severity === "hard" ? "bad" : "warn"}`}>
+                          {v.special && <b>Special rule · </b>}{v.message}
+                        </p>
                       ))}
                     </div>
                   )}
@@ -327,10 +331,10 @@ export function Inspector({ tab, setTab, open, setOpen }: {
                 <>
                   <div className="readout on" style={{ marginTop: 0, marginBottom: 16 }}>
                     <b className="mono" style={{ color: hard ? "var(--danger)" : "var(--warn)" }}>{violations.length}</b>
-                    <span>{hard} hard, {violations.length - hard} soft. Click one to jump to the slot.</span>
+                    <span>{hard} hard, {violations.length - hard} soft{special ? `, ${special} on special rules` : ""}. Click one to jump to the slot.</span>
                   </div>
-                  {violations.slice(0, 120).map((v, i) => (
-                    <button key={i} className={`vio ${v.severity === "hard" ? "bad" : "warn"}`}
+                  {specialFirst.slice(0, 120).map((v, i) => (
+                    <button key={i} className={`vio ${v.special ? "special" : v.severity === "hard" ? "bad" : "warn"}`}
                       onClick={() => {
                         setSelection(v.cellKeys.slice(0, 1));
                         const { sectionId } = parseCellKey(v.cellKeys[0]);
@@ -338,7 +342,7 @@ export function Inspector({ tab, setTab, open, setOpen }: {
                         setViewMode("wall");
                         setTab("slot");
                       }}>
-                      <b>{v.ruleName}</b>
+                      <b>{v.special ? `Special rule · ${v.ruleName}` : v.ruleName}</b>
                       {v.message}
                     </button>
                   ))}
@@ -357,7 +361,7 @@ export function Inspector({ tab, setTab, open, setOpen }: {
                   onClick={() => (open && shownTab === t.id ? setOpen(false) : pick(t.id))}>
             <Icon name={t.icon} size={17} />
             {t.id === "rules" && violations.length > 0 && (
-              <span className={`rail-dot ${hard ? "bad" : "warn"}`} />
+              <span className={`rail-dot ${special ? "special" : hard ? "bad" : "warn"}`} />
             )}
             {t.id === "find" && filtering && <span className="rail-dot gold" />}
           </button>

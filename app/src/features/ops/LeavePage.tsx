@@ -8,6 +8,7 @@ import {
   type Leave, type LeaveInput, type LeavePart,
 } from "./leaveApi";
 import { useLive } from "../../data/api/live";
+import { Person } from "../../shell/Person";
 
 const message = (err: unknown) => (err instanceof Error ? err.message : String(err));
 
@@ -23,10 +24,7 @@ export function LeavePage() {
     return (
       <div className="page scroll">
         <h1>Leave</h1>
-        <p className="lede">
-          Leave is kept on the server, so teachers and the registrar see the same requests. This copy of the app is
-          running on its own sample data — sign in against the server to manage leave.
-        </p>
+        <p className="lede">Sign in on the college server to see this.</p>
       </div>
     );
   }
@@ -115,10 +113,6 @@ function LeaveDesk() {
       <div className="page-head">
         <div>
           <h1>Leave</h1>
-          <p className="lede">
-            Teachers ask from their own account and the request waits here. Leave you add is approved at once.
-            Approved leave shows in attendance, and its classes are listed as needing cover.
-          </p>
         </div>
         <div className="page-head-tools">
           <button className="btn primary" onClick={() => setAdding(true)}>
@@ -135,7 +129,7 @@ function LeaveDesk() {
           <ul>
             {awayToday.map((l) => (
               <li key={l.id}>
-                {l.teacherName}
+                <Person kind="teacher" id={l.teacherKey}>{l.teacherName}</Person>
                 {l.part !== "full" && <span className="muted"> · {PART_LABEL[l.part].toLowerCase()}</span>}
               </li>
             ))}
@@ -195,7 +189,7 @@ function LeaveDesk() {
                   return (
                     <tr key={l.id} className={l.status}>
                       <td className="name">
-                        {l.teacherName}
+                        <Person kind="teacher" id={l.teacherKey}>{l.teacherName}</Person>
                         <span className="sub">{l.askedByTeacher ? "Asked by the teacher" : `Added by ${l.requestedBy ?? "the registrar"}`}</span>
                       </td>
                       <td>
@@ -251,7 +245,7 @@ function RequestCard({ l, today, busy, onApprove, onDecline }: {
   return (
     <article className="leave-ask">
       <header>
-        <h3>{l.teacherName}</h3>
+        <h3><Person kind="teacher" id={l.teacherKey}>{l.teacherName}</Person></h3>
         <span className={`leave-soon${ahead <= 1 ? " near" : ""}`}>{soon}</span>
       </header>
       <p className="leave-ask-when">{leaveWhen(l)}</p>

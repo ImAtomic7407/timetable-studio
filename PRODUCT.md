@@ -21,7 +21,7 @@ drafts, finalizing, publishing, user administration.
 class's published timetable. Nothing else. They are the group most likely to
 open the system on a phone.
 
-Students are not users. They receive the timetable, they do not sign in.
+Students are people with a sign-in, made by the developer or registrar from Users & roles (a QR card or a password). Their own app is not built yet; until then "view as" shows a placeholder. They are never shown staff screens.
 
 ## Product Purpose
 

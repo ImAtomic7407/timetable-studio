@@ -25,10 +25,29 @@ async function main() {
     const { prisma } = await import("./db/client.js");
     // Fail fast with a clear message if the database isn't reachable.
     await prisma.$queryRaw`SELECT 1`;
-    const { syncTeacherAccounts } = await import("./services/teacherAccounts.js");
-    await syncTeacherAccounts();
+    // Take faces of teachers who left (or whose account is off) off the kiosks; again every 6 hours.
+    const { startFaceSweeps } = await import("./services/face.js");
+    const stopSweeps = startFaceSweeps();
+    for (const signal of ["SIGINT", "SIGTERM"] as const) process.once(signal, stopSweeps);
+    // Changes older than 30 days can no longer be undone: their kept copies go, now and every 6 hours.
+    const { startHistorySweeps } = await import("./services/history.js");
+    const stopHistory = startHistorySweeps();
+    for (const signal of ["SIGINT", "SIGTERM"] as const) process.once(signal, stopHistory);
+    // Files nobody put on a post go after a day, files taken off one after 30 days: now and hourly.
+    const { startFileSweeps } = await import("./services/uploads.js");
+    const stopFiles = startFileSweeps();
+    for (const signal of ["SIGINT", "SIGTERM"] as const) process.once(signal, stopFiles);
+    // Answers kept for resent writes go after 7 days: now and daily.
+    const { startIdempotentCleanup } = await import("./http/middleware/idempotent.js");
+    startIdempotentCleanup();
+    const { syncCatalog } = await import("./services/classCatalog.js");
+    await syncCatalog();
+    // Every student must give a date of birth: the standing request is made if it is missing.
+    const { ensureBirthDateRequest } = await import("./services/fieldRequests.js");
+    await ensureBirthDateRequest();
     const { attachLive } = await import("./http/live.js");
-    attachLive(createApp().listen(PORT, () => logServerStart(PORT)));
+    const { startServer } = await import("./http/listen.js");
+    attachLive(startServer(createApp(), PORT, (secure) => logServerStart(PORT, secure)));
   } catch (e) {
     log.error("app.start_failed", "The server could not start", e);
     flushSync();

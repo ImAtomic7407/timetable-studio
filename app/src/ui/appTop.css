@@ -1,0 +1,57 @@
+/* The top bar shared by the student and teacher apps (ui/AppTop.tsx): crest, college name
+   that tucks to "DMU" on scroll, theme switch, search, and the account menu. Colours only
+   from tokens.css; the names below are set here so the bar looks the same in either app. */
+.s-top {
+  --s-bg: var(--bg); --s-surface: var(--surface); --s-surface2: var(--surface-2); --s-line: var(--line);
+  --s-ink: var(--ink); --s-ink2: var(--ink-2); --s-ink3: var(--mute);
+  --s-band: linear-gradient(90deg, var(--brand) 0%, color-mix(in srgb, var(--brand) 82%, var(--on-brand)) 60%, var(--accent) 100%);
+  --s-avatar: var(--brand); --s-avatar-ink: var(--accent);
+  --s-shadow: var(--shadow); --s-focus: var(--focus);
+  --s-display: "Fraunces", Georgia, "Times New Roman", serif;
+  --s-ease: cubic-bezier(.16, 1, .3, 1);
+  color: var(--s-ink); font-size: 15px; line-height: 1.5;
+}
+.s-top :focus-visible { outline: 2px solid var(--s-focus); outline-offset: 2px; border-radius: 8px; }
+.s-top p { margin: 0; }
+.s-top {
+  position: relative; display: flex; align-items: center; gap: 12px; container: s-top / inline-size;
+  padding: max(16px, env(safe-area-inset-top, 0px)) max(clamp(16px, 3vw, 32px), env(safe-area-inset-right, 0px)) 12px max(clamp(16px, 3vw, 32px), env(safe-area-inset-left, 0px));
+  border-bottom: 1px solid var(--s-line); background: var(--s-bg);
+  transition: padding .3s var(--s-ease);
+}
+.s-top.tucked { padding-block: max(10px, env(safe-area-inset-top, 0px)) 8px; }
+.s-band { position: absolute; inset: 0 0 auto; height: 4px; background: var(--s-band); }
+.s-crest { flex: none; display: block; height: 40px; width: auto; transition: height .3s var(--s-ease); }
+.s-top.tucked .s-crest { height: 30px; }
+.s-brand { display: grid; min-width: 0; line-height: 1.25; }
+/* The name: in full, or "DMU" once the page scrolls or the header is narrow. Both stay in
+   the page (the short one is hidden from screen readers) so the swap can slide. */
+.s-name { display: flex; min-width: 0; font-family: var(--s-display); font-weight: 650; font-size: 16px; white-space: nowrap; }
+.s-name > span { display: inline-block; overflow: hidden; transition: max-width .35s var(--s-ease), opacity .25s ease, letter-spacing .35s var(--s-ease); }
+.s-name-full { max-width: 16em; text-overflow: ellipsis; }
+.s-name-short { max-width: 0; opacity: 0; letter-spacing: .3em; }
+.s-name.compact .s-name-full { max-width: 0; opacity: 0; }
+.s-name.compact .s-name-short { max-width: 3em; opacity: 1; letter-spacing: .06em; }
+@container s-top (max-width: 460px) {
+  .s-name .s-name-full { max-width: 0; opacity: 0; }
+  .s-name .s-name-short { max-width: 3em; opacity: 1; letter-spacing: .06em; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .s-top, .s-crest, .s-name > span { transition: none; }
+}
+.s-brand small { color: var(--s-ink3); font-size: 12.5px; }
+.s-grow { flex: 1; }
+.s-icon-btn { flex: none; display: grid; place-items: center; width: 40px; height: 40px; border-radius: 50%; color: var(--s-ink2); transition: background .15s; }
+.s-icon-btn:hover { background: var(--s-surface2); color: var(--s-ink); }
+.s-me { position: relative; flex: none; }
+.s-avatar { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 50%; background: var(--s-avatar); color: var(--s-avatar-ink); font-weight: 700; font-size: 14px; letter-spacing: .02em; }
+.s-avatar:disabled { cursor: default; }
+.s-menu {
+  position: absolute; z-index: 5; right: 0; top: calc(100% + 8px); min-width: min(260px, 80vw); padding: 6px;
+  background: var(--s-surface); border: 1px solid var(--s-line); border-radius: 14px; box-shadow: var(--s-shadow);
+}
+.s-menu p { padding: 10px 12px; border-bottom: 1px solid var(--s-line); margin-bottom: 4px; }
+.s-menu p b { display: block; }
+.s-menu p small { color: var(--s-ink3); font-size: 13px; }
+.s-menu button { display: flex; align-items: center; gap: 10px; width: 100%; padding: 10px 12px; border-radius: 10px; text-align: left; }
+.s-menu button:hover { background: var(--s-surface2); }

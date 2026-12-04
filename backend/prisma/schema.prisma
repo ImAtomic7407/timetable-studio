@@ -12,6 +12,11 @@
 // specifically so a differently-shaped week (Sat = 4 periods vs Mon-Fri = 5)
 // or a schedule tweak is data, not code.
 //
+// Some guards cannot be written in this file: partial unique indexes ("one live
+// cover per class and period", "one working QR card") and CHECKs on values and
+// 'YYYY-MM-DD' dates. They live in migrations/20261009120000_reliability_guards;
+// test/dbGuards.test.ts fails if one goes missing. Never `prisma db push`.
+//
 // Domain revision 2026-09-01: reshaped after user clarified real requirements
 // (subjects scoped per stream/year, THEORY/LAB/COMBINED types, primary vs
 // secondary teacher specialization, pinned section-to-lab rooms, free-period
@@ -27,7 +32,7 @@ generator client {
 
 datasource db {
   provider = "postgresql"
-  url      = env("DATABASE_URL")
+  // The address is in prisma.config.ts (Prisma 7).
 }
 
 // ----------------------------------------------------------------------------
@@ -61,9 +66,14 @@ model Section {
   label              String // "A", "B", ...
   freePeriodsPerWeek Int    @default(3)
 
-  offerings      SectionSubjectOffering[]
-  labAssignments SectionLabAssignment[]
-  scheduleSlots  ScheduleSlot[]
+  /// Set while the published timetable does not have this class; students may
+  /// still be in it. Cleared again when a published timetable has it.
+  retiredAt DateTime?
+
+  students        Student[]
+  placements      StudentPlacement[]
+  classAttendance ClassAttendance[]
+  homework        Homework[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -88,9 +98,8 @@ enum SubjectKind {
 /// A subject as offered by (stream, year). Deliberately NOT a shared catalog:
 /// "Discrete Mathematics for BCA year 2" is its OWN row, distinct from any
 /// same-named subject in BBA — user's call, because syllabi and load can
-/// differ across streams even under the same name. Sections within the same
-/// (stream, year) usually take the same subject, but per-section overrides
-/// live in `SectionSubjectOffering`.
+/// differ across streams even under the same name. Which teacher teaches it to which class
+/// is set per class in the timetable editor, not here.
 model Subject {
   id       String      @id @default(cuid())
   streamId String
@@ -113,58 +122,23 @@ model Subject {
   semesterTotalPeriods Int?
 
   // Room-type requirement for the LAB component (if any). THEORY defaults to
-  // any classroom; lab-capable subjects use SectionLabAssignment to pin the
-  // specific lab room per section.
+  // any classroom.
   requiredLabRoomType RoomType?
 
   // Optional free-text: why this subject is shaped this way (e.g. "extra
   // subject — only 2/wk, low priority in objective").
   notes String?
 
-  offerings     SectionSubjectOffering[]
   eligibilities TeacherSubjectSpecialization[]
-
-  createdAt             DateTime               @default(now())
-  updatedAt             DateTime               @updatedAt
-  sectionLabAssignments SectionLabAssignment[]
-
-  @@unique([streamId, year, code])
-}
-
-/// The link between a Section and one of its year's Subjects. Exists per
-/// section rather than per (stream, year) because a section CAN override the
-/// weekly counts if legitimately needed (e.g. an elective only some sections
-/// take, or a heavier maths load for one section). NULL overrides mean "use
-/// the Subject's default counts".
-model SectionSubjectOffering {
-  id        String  @id @default(cuid())
-  sectionId String
-  section   Section @relation(fields: [sectionId], references: [id])
-  subjectId String
-  subject   Subject @relation(fields: [subjectId], references: [id])
-
-  theoryPeriodsPerWeekOverride Int?
-  labPeriodsPerWeekOverride    Int?
-  semesterTotalOverride        Int?
-
-  // Optional pinned teacher for this offering — otherwise the solver picks
-  // among teachers with a TeacherSubjectSpecialization matching the subject
-  // (preferring PRIMARY over SECONDARY).
-  pinnedTeacherId String?
-  pinnedTeacher   Teacher? @relation(fields: [pinnedTeacherId], references: [id])
-
-  notes String?
-
-  scheduleSlots ScheduleSlot[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  @@unique([sectionId, subjectId])
+  @@unique([streamId, year, code])
 }
 
 // ----------------------------------------------------------------------------
-// Rooms and section-to-lab pinning
+// Rooms
 // ----------------------------------------------------------------------------
 
 enum RoomType {
@@ -176,40 +150,11 @@ enum RoomType {
 
 /// A physical room. Approx one lab per 5 classrooms in this college, but the
 /// solver doesn't enforce that ratio — it's just how the building is set up.
-/// What the solver DOES enforce is the pinned lab assignments in
-/// `SectionLabAssignment`.
 model Room {
   id       String   @id @default(cuid())
   name     String   @unique // "Room 204", "Lab 3"
   type     RoomType
   capacity Int?
-
-  labAssignments SectionLabAssignment[]
-  scheduleSlots  ScheduleSlot[]
-}
-
-/// Fixed room-to-lab pinning: "Section X, when it takes Chemistry Lab, ALWAYS
-/// uses Lab 3 for the whole semester". User decision 2026-09-01. This is a
-/// data row per (section, subject) rather than the solver picking a lab from
-/// a pool — different sections have entirely different timetables, so they
-/// can share the same lab over the semester without collision as long as the
-/// solver respects the pinning and doesn't double-book the room.
-///
-/// The subject here MUST have SubjectKind LAB or COMBINED, and its
-/// requiredLabRoomType must match the room's type. Both are checked in
-/// application code (Prisma cannot express a conditional cross-row check).
-model SectionLabAssignment {
-  id        String  @id @default(cuid())
-  sectionId String
-  section   Section @relation(fields: [sectionId], references: [id])
-  subjectId String
-  subject   Subject @relation(fields: [subjectId], references: [id])
-  roomId    String
-  room      Room    @relation(fields: [roomId], references: [id])
-
-  createdAt DateTime @default(now())
-
-  @@unique([sectionId, subjectId])
 }
 
 // ----------------------------------------------------------------------------
@@ -256,21 +201,62 @@ model Teacher {
   streamAssignments      TeacherStreamAssignment[]
   subjectSpecializations TeacherSubjectSpecialization[]
   availabilityBlocks     TeacherAvailability[]
-  pinnedOfferings        SectionSubjectOffering[]
-  scheduleSlots          ScheduleSlot[]
 
   // Optional login account for this teacher. A Teacher is curriculum data; a
   // User is a login. They are linked (one account per teacher, at most) but
   // kept separate so a teacher can exist with no account, and an account
   // (dev, registrar) can exist with no teacher.
-  userAccount User?
+  account TeacherAccount?
+
+  /// The master list of teachers: everything about a teacher points here by id,
+  /// so a new name or employee code changes this one row and nothing else. A
+  /// teacher who leaves is marked LEFT (with the day and why), never deleted
+  /// once they have any history; a duplicate is merged into the real row and
+  /// kept as LEFT with `mergedIntoId`.
+  status       TeacherStatus @default(CURRENT)
+  leftOn       DateTime?     @db.Date
+  leftReason   String?
+  mergedIntoId String?
+  mergedInto   Teacher?      @relation("TeacherMerge", fields: [mergedIntoId], references: [id], onDelete: Restrict)
+  mergedFrom   Teacher[]     @relation("TeacherMerge")
+
+  keys            TeacherKey[]
+  doubtThreads    DoubtThread[]
+  attendanceMarks AttendanceMark[]
+  leaveRequests   LeaveRequest[]
+  coversAbsent    CoverAssignment[] @relation("CoverAbsent")
+  coversTaken     CoverAssignment[] @relation("CoverTeacher")
+  faceEnrolments  FaceEnrolment[]
+  faceConsents    FaceConsent[]
+  faceSightings   FaceSighting[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
+
+  @@index([status, name])
+}
+
+enum TeacherStatus {
+  CURRENT
+  LEFT
+}
+
+/// The ids timetables use for a teacher ("mr-rohan"): how a timetable names a
+/// row of the master list. Looked up by key, so changing the employee code or
+/// the name breaks nothing. A merge moves the duplicate's keys to the real row.
+model TeacherKey {
+  key       String   @id
+  teacherId String
+  teacher   Teacher  @relation(fields: [teacherId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+
+  @@index([teacherId])
 }
 
 /// Which stream(s) a teacher belongs to. isPrimary marks their home stream;
-/// mixed-faculty teachers have multiple rows.
+/// mixed-faculty teachers have multiple rows. A label only, never a limit
+/// (owner, 2026-10-23): who teaches what is set per class and subject, and a
+/// teacher may hold classes in any stream.
 model TeacherStreamAssignment {
   id        String  @id @default(cuid())
   teacherId String
@@ -354,8 +340,8 @@ model PeriodSlot {
 ///   teacher_clash           (hard) — teacher not in two places at once
 ///   section_clash           (hard) — section not in two subjects at once
 ///   room_clash              (hard) — room not double-booked
-///   pinned_lab_room         (hard) — lab subjects use their SectionLabAssignment room
-///   subject_weekly_quota    (hard) — each SectionSubjectOffering gets its exact weekly count
+///   pinned_lab_room         (hard) — lab subjects use the lab room set for the class
+///   subject_weekly_quota    (hard) — each class gets its subject's exact weekly count
 ///   subject_semester_cap    (hard) — semester total not exceeded
 ///   teacher_weekly_cap      (hard) — teacher.maxPeriodsPerWeek not exceeded
 ///   teacher_daily_cap       (hard) — teacher.maxClassesPerDay not exceeded
@@ -404,90 +390,18 @@ model ConstraintConfig {
   scope   ConstraintScope @default(GLOBAL)
   scopeId String? // null when scope = GLOBAL
 
-  isHard Boolean
-  weight Int?
-  params Json?
-  notes  String?
+  isHard  Boolean
+  weight  Int?
+  params  Json?
+  notes   String?
+  /// Breaks of a special rule are shown in their own colour. Null = never set: the
+  /// app's default for that rule applies (both clash rules start special).
+  special Boolean?
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
   @@index([ruleId, scope, scopeId])
-}
-
-// ----------------------------------------------------------------------------
-// Generated timetables
-// ----------------------------------------------------------------------------
-
-enum TimetableRunStatus {
-  DRAFT
-  SOLVING
-  COMPLETE
-  FAILED
-  PUBLISHED
-  ARCHIVED
-}
-
-/// One solver run. Every regenerate creates a NEW run — never overwrites
-/// slots in place — so past timetables stay inspectable and a bad regenerate
-/// can't destroy the last good one. `solverParamsSnapshot` freezes which
-/// ConstraintConfig rows (and weights) were active at solve time, so config
-/// changes after the fact don't silently rewrite history.
-///
-/// Only one run at a time should have status = PUBLISHED; enforced via a
-/// partial unique index in a follow-up raw-SQL migration (schema.prisma
-/// cannot express `WHERE status = 'PUBLISHED'`). See docs/schema-design.md.
-model TimetableRun {
-  id                   String             @id @default(cuid())
-  label                String?
-  status               TimetableRunStatus @default(DRAFT)
-  objectiveScore       Json? // per-rule breakdown, not just a single number
-  solverParamsSnapshot Json?
-
-  scheduleSlots ScheduleSlot[]
-
-  createdAt   DateTime  @default(now())
-  completedAt DateTime?
-}
-
-/// One (section, offering, teacher, day, period) assignment within a run.
-/// `component` distinguishes THEORY vs LAB when the offering's subject is
-/// COMBINED (null for pure THEORY or LAB subjects). Room is nullable at the
-/// slot level: a lab slot's room is authoritatively determined by the
-/// section+subject via SectionLabAssignment (denormalized into `roomId` here
-/// for query convenience), a theory slot's room may or may not be assigned
-/// depending on whether room-scheduling is enabled in this solver pass.
-///
-/// The two DB-level uniques below are a safety net for the two hardest
-/// hard-constraints — enforced by the solver too, but the database refuses
-/// to store a corrupt result even if solver code has a bug.
-model ScheduleSlot {
-  id             String                 @id @default(cuid())
-  timetableRunId String
-  timetableRun   TimetableRun           @relation(fields: [timetableRunId], references: [id])
-  sectionId      String
-  section        Section                @relation(fields: [sectionId], references: [id])
-  offeringId     String
-  offering       SectionSubjectOffering @relation(fields: [offeringId], references: [id])
-  teacherId      String
-  teacher        Teacher                @relation(fields: [teacherId], references: [id])
-  roomId         String?
-  room           Room?                  @relation(fields: [roomId], references: [id])
-  dayOfWeek      DayOfWeek
-  periodNumber   Int
-  component      SubjectComponent? // null unless offering.subject.kind == COMBINED
-
-  createdAt DateTime @default(now())
-
-  @@unique([timetableRunId, sectionId, dayOfWeek, periodNumber], name: "no_section_double_book")
-  @@unique([timetableRunId, teacherId, dayOfWeek, periodNumber], name: "no_teacher_double_book")
-}
-
-/// Which half of a COMBINED subject a ScheduleSlot represents. Null for
-/// pure-THEORY or pure-LAB subjects (their kind alone is the answer).
-enum SubjectComponent {
-  THEORY
-  LAB
 }
 
 // ============================================================================
@@ -528,11 +442,14 @@ model Permission {
 /// manage access (there must always be a way back in). Only `dev` is seeded
 /// as system.
 model Role {
-  id          String  @id @default(cuid())
-  key         String  @unique // stable machine name, e.g. "dev"
+  id          String       @id @default(cuid())
+  key         String       @unique // stable machine name, e.g. "dev"
   name        String // human label, e.g. "Developer"
   description String?
-  isSystem    Boolean @default(false)
+  isSystem    Boolean      @default(false)
+  /// The kind of account this role is for; null means any. A teacher role on a
+  /// staff account would open teacher pages with no teacher behind them.
+  forKind     AccountKind?
 
   permissions RolePermission[]
   users       User[]
@@ -552,31 +469,123 @@ model RolePermission {
   @@id([roleId, permissionKey])
 }
 
-/// A login account, in exactly one role. `passwordHash` is bcrypt. `teacherId`
-/// optionally links this account to a Teacher row (one account per teacher);
-/// dev/registrar accounts have none. Deactivating (isActive=false) blocks login
-/// without deleting history the audit log or timetables may reference.
+enum AccountKind {
+  STAFF // office staff, the registrar, developers: a row in Staff
+  TEACHER // a row in Teacher
+  STUDENT // a row in Student
+}
+
+/// A sign-in account of any kind, in exactly one role: the one table sessions,
+/// the audit trail, cards, face sign-in and permissions hang off, so access is
+/// managed in one place. Who the account belongs to lives in exactly one of
+/// StaffAccount, TeacherAccount or StudentAccount, the one matching `kind`
+/// (the database checks the match). `passwordHash` is bcrypt. Deactivating
+/// (isActive=false) blocks sign-in without deleting history.
 model User {
-  id           String  @id @default(cuid())
-  username     String  @unique
-  name         String
-  passwordHash String
-  roleId       String
-  role         Role    @relation(fields: [roleId], references: [id])
-  isActive     Boolean @default(true)
+  id                 String      @id @default(cuid())
+  username           String      @unique
+  name               String
+  passwordHash       String
+  kind               AccountKind
+  roleId             String
+  role               Role        @relation(fields: [roleId], references: [id])
+  isActive           Boolean     @default(true)
+  /// Set on a new or reset account, and on one found still on the seeding pattern.
+  /// Until it is cleared, the session can do nothing but change the password.
+  mustChangePassword Boolean     @default(false)
+  /// How the app looks to this person: "light", "dark" or "auto" (follow the device).
+  /// Kept on the account so every computer and phone they sign in on agrees.
+  theme              String      @default("light")
 
-  teacherId String?  @unique
-  teacher   Teacher? @relation(fields: [teacherId], references: [id])
+  staffAccount   StaffAccount?
+  teacherAccount TeacherAccount?
+  studentAccount StudentAccount?
 
-  sessions Session[]
-  qrCredentials QrCredential[]
-  notifications Notification[]
-  messageThread Message[] @relation("MessageThread")
-  messagesSent  Message[] @relation("MessageAuthor")
+  sessions         Session[]
+  knownDevices     KnownDevice[]
+  qrCredentials    QrCredential[]
+  notifications    Notification[]
+  notificationMutes NotificationMute[]
+  messageThread    Message[]         @relation("MessageThread")
+  messagesSent     Message[]         @relation("MessageAuthor")
+  materials        Material[]
+  storedFiles      StoredFile[]
+  faceLogins       FaceLogin[]
+  faceLoginDevices FaceLoginDevice[]
+  timetableEdits   TimetableEditor[]
 
   lastLoginAt DateTime?
   createdAt   DateTime  @default(now())
   updatedAt   DateTime  @updatedAt
+
+  @@unique([id, kind])
+  @@index([kind, username])
+}
+
+enum StaffStatus {
+  CURRENT
+  LEFT
+}
+
+/// A member of staff who is neither a teacher nor a student: office, registrar,
+/// developers. The person, kept apart from their sign-in account.
+model Staff {
+  id          String      @id @default(cuid())
+  name        String
+  designation String?
+  phone       String?
+  email       String?
+  status      StaffStatus @default(CURRENT)
+  leftOn      DateTime?   @db.Date
+
+  account StaffAccount?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([status, name])
+}
+
+/// Which staff member an account belongs to. `kind` is always STAFF; with the
+/// pair foreign key it makes the database refuse a link to a teacher's or a
+/// student's account.
+model StaffAccount {
+  userId  String      @id
+  kind    AccountKind @default(STAFF)
+  user    User        @relation(fields: [userId, kind], references: [id, kind], onDelete: Cascade)
+  staffId String      @unique
+  staff   Staff       @relation(fields: [staffId], references: [id], onDelete: Restrict)
+
+  createdAt DateTime @default(now())
+
+  @@unique([userId, kind])
+}
+
+/// Which teacher an account belongs to; one account per teacher. `kind` is always TEACHER.
+model TeacherAccount {
+  userId    String      @id
+  kind      AccountKind @default(TEACHER)
+  user      User        @relation(fields: [userId, kind], references: [id, kind], onDelete: Cascade)
+  teacherId String      @unique
+  teacher   Teacher     @relation(fields: [teacherId], references: [id], onDelete: Restrict)
+
+  createdAt DateTime @default(now())
+
+  @@unique([userId, kind])
+}
+
+/// Which student an account belongs to; one account per student. `kind` is
+/// always STUDENT. Student-only sign-in settings belong here, not on User.
+model StudentAccount {
+  userId    String      @id
+  kind      AccountKind @default(STUDENT)
+  user      User        @relation(fields: [userId, kind], references: [id, kind], onDelete: Cascade)
+  studentId String      @unique
+  student   Student     @relation(fields: [studentId], references: [id], onDelete: Cascade)
+
+  createdAt DateTime @default(now())
+
+  @@unique([userId, kind])
 }
 
 /// One active login. The opaque token handed to the client is random; only its
@@ -593,12 +602,69 @@ model Session {
   // Non-null only for impersonation sessions: the dev who started it.
   actorUserId String?
 
+  /// How this session was opened: "password" | "card" | "face". Sensitive
+  /// actions can ask for the password again from a card or face session.
+  method String @default("password")
+
   expiresAt  DateTime
   revokedAt  DateTime?
   createdAt  DateTime  @default(now())
   lastSeenAt DateTime  @default(now())
 
+  /// SHA-256 of the sign-in device's id (header X-Device-Id), when it sent one.
+  deviceHash String?
+
   @@index([userId])
+}
+
+/// A phone or browser a student has already proved the date of birth on (or had
+/// none on file). Only the hash of the device's random id is kept. Sign-ins from
+/// it skip the date-of-birth question.
+model KnownDevice {
+  userId         String
+  user           User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  deviceHash     String
+  firstSeen      DateTime  @default(now())
+  lastSeen       DateTime
+  /// The mark key of this phone is worked out from the card key ring (auth/qrKeys.ts) with these two numbers; the key itself is never stored.
+  markKeyVersion Int?
+  markRev        Int       @default(1)
+  /// Set when this phone must stop sending waiting marks; a new online sign-in on it clears it and changes the key.
+  revokedAt      DateTime?
+
+  @@id([userId, deviceHash])
+}
+
+/// The first answer to a write sent with an Idempotency-Key, kept 7 days so a resend
+/// (the phone lost the reply) gets the same answer and writes nothing twice. Per person.
+model IdempotentReply {
+  key       String
+  userId    String
+  status    Int
+  body      Json
+  createdAt DateTime @default(now())
+
+  @@id([userId, key])
+  @@index([createdAt])
+}
+
+/// Every item a phone sent from its waiting list, kept for good (never purged): the answer
+/// it got, and for a refused one why. Doubles as the "done once" record: the same itemId
+/// from the same person gets the first answer back. Holds ids and present/absent only.
+model QueuedItem {
+  userId     String
+  itemId     String
+  deviceHash String
+  kind       String
+  payload    String
+  madeAt     DateTime
+  receivedAt DateTime @default(now())
+  applied    Boolean
+  status     Int
+  body       Json
+
+  @@id([userId, itemId])
+  @@index([receivedAt])
 }
 
 /// Append-only security trail. `actorUserId` is nullable so a failed login (no
@@ -616,7 +682,230 @@ model AuditLog {
   createdAt DateTime @default(now())
 
   @@index([createdAt])
-  @@index([action])
+  @@index([action, createdAt])
+  @@index([targetType, targetId, createdAt]) // "who looked at this card", "what happened to this student"
+}
+
+enum StudentStatus {
+  ACTIVE
+  LEFT // dropped out or transferred
+  PASSED_OUT // finished the course
+}
+
+enum PlacementEnd {
+  MOVED
+  LEFT
+  PASSED_OUT
+}
+
+/// A student of the college. Everything else (attendance, marks) must point at
+/// `id`, never at the roll number, so a mistyped roll number can be corrected.
+///
+/// `rollNo` is "26BCA235": 2-digit admission year, the stream's code, and the
+/// serial among EVERYONE admitted that year (all streams), at least 3 digits.
+/// It is an identity, not a place: it stays when the student changes class.
+/// `rollNo.ts` is its only writer, so the string and its parts cannot drift.
+/// `sectionId` is the class now; `StudentPlacement` holds every class they have
+/// been in with dates, for questions about the past. They change together, in
+/// one transaction. Not tied to a timetable (whose ids change on each publish):
+/// the published timetable is asked which of its classes this is.
+/// A student is never deleted; leaving sets `status`, and the placement closes.
+model Student {
+  id            String @id @default(uuid())
+  rollNo        String @unique
+  admissionYear Int // 2026
+  serial        Int // 235
+  name          String
+
+  // Contact and personal details, all optional and all changeable later. Kept
+  // on the student itself so a student's whole record is one row. Phones are 10
+  // digits, the blood group is one of the eight (O+, AB-, ...); see
+  // studentDetails.ts, the only place that writes them.
+  phone       String?
+  email       String?
+  /// Shown to the teacher with the photo when the student's code is scanned.
+  fatherName  String?
+  fatherPhone String?
+  motherPhone String?
+  bloodGroup  String?
+  address     String?
+  /// Asked of every student; never shown without students.contacts, never in logs or history (services/birthCheck.ts).
+  dateOfBirth DateTime? @db.Date
+
+  sectionId String
+  section   Section @relation(fields: [sectionId], references: [id], onDelete: Restrict)
+
+  status       StudentStatus @default(ACTIVE)
+  /// The college-local day the status last changed (left, passed out, came back).
+  statusOn     DateTime?     @db.Date
+  statusReason String?
+
+  account StudentAccount?
+  photo   StudentPhoto?
+
+  /// Which of the student's QR codes is good: making a new one (a lost card) adds one,
+  /// and every code made before stops working (services/studentPass.ts).
+  codeIssue Int @default(1)
+
+  placements   StudentPlacement[]
+  attendance   StudentAttendance[]
+  fieldValues  StudentFieldValue[]
+  memberships  Membership[]
+  doubtThreads DoubtThread[]
+  libraryGrants LibraryGrant[]
+  libraryVisits LibraryVisit[]
+  libraryFixes  LibraryDayFix[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([admissionYear, serial])
+  @@index([status, sectionId, admissionYear, serial])
+}
+
+/// One stretch of a student being in one class. The open row (`toDay` null) is
+/// the class they are in now; there is at most one per student, kept by locking
+/// the student row while it changes. Days are college-local dates, not
+/// timestamps, so a move at 00:30 lands on the right attendance day.
+model StudentPlacement {
+  id        String        @id @default(uuid())
+  studentId String
+  student   Student       @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  sectionId String
+  section   Section       @relation(fields: [sectionId], references: [id], onDelete: Restrict)
+  fromDay   DateTime      @db.Date
+  toDay     DateTime?     @db.Date
+  endReason PlacementEnd?
+
+  @@index([studentId])
+  @@index([sectionId, fromDay])
+}
+
+// ----------------------------------------------------------------------------
+// Student fields: details staff add to every student themselves, and clubs.
+// What each kind accepts lives in @core studentFields.ts, the only checker.
+// ----------------------------------------------------------------------------
+
+enum FieldKind {
+  TEXT
+  NUMBER
+  DATE
+  CHOICE
+  YES_NO
+  PHONE
+  EMAIL
+  MEMBERSHIP
+}
+
+/// One field on every student. The six built-in contact details (`builtIn` =
+/// "phone", "email", "fatherPhone", "motherPhone", "bloodGroup", "address")
+/// keep their values in the Student columns; their row only carries the order,
+/// whether they show in the list and whether they must be filled. A field that
+/// ever held an answer is archived, never deleted. `version` turns a stale
+/// settings edit into a 409. Raw SQL in the migration: label unique (any case)
+/// among fields that are not archived.
+model StudentField {
+  id         String    @id @default(uuid())
+  builtIn    String?   @unique
+  label      String
+  kind       FieldKind
+  rules      Json
+  order      Int
+  showInList Boolean   @default(false)
+  inHeading  Boolean   @default(false) // a filter list in the column heading (CHOICE, YES_NO, MEMBERSHIP)
+  searchable Boolean   @default(false) // TEXT, PHONE, EMAIL
+  required   Boolean   @default(false) // checked on add, import, and when this field is edited
+  private    Boolean   @default(false) // needs students.contacts to see, search or filter
+  onCard     Boolean   @default(false) // on the student's own card in their app (never the date of birth)
+  archivedAt DateTime?
+  version    Int       @default(1)
+
+  options     StudentFieldOption[]
+  values      StudentFieldValue[]
+  memberships Membership[]
+  requests    FieldRequest[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([archivedAt, order])
+}
+
+/// An answer on offer for a choice or a club. Archived: not offered any more,
+/// old answers still shown. Raw SQL: label unique (any case) per field among
+/// options that are not archived.
+model StudentFieldOption {
+  id         String       @id @default(uuid())
+  fieldId    String
+  field      StudentField @relation(fields: [fieldId], references: [id], onDelete: Cascade)
+  label      String
+  order      Int
+  /// Clubs only: how many may be confirmed at once. No limit when null.
+  capacity   Int?
+  archivedAt DateTime?
+
+  memberships Membership[]
+
+  /// Target of Membership's (optionId, fieldId) key, so a membership's option is always one of its own field's.
+  @@unique([id, fieldId])
+  @@index([fieldId, order])
+}
+
+/// One student's answer to one field. No row = empty; clearing deletes the
+/// row. Text is stored bare (no spaces or dashes for grouped text), dates are
+/// college-local days, choices are option ids.
+model StudentFieldValue {
+  studentId String
+  student   Student      @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  fieldId   String
+  field     StudentField @relation(fields: [fieldId], references: [id], onDelete: Restrict)
+  text      String?
+  num       Decimal?     @db.Decimal(14, 4)
+  date      DateTime?    @db.Date
+  flag      Boolean?
+  choices   String[]     @default([])
+  updatedAt DateTime     @updatedAt
+  updatedBy String?
+
+  @@id([studentId, fieldId])
+  @@index([fieldId, num])
+  @@index([fieldId, date])
+  @@index([fieldId, text])
+  @@index([choices], type: Gin)
+}
+
+enum MembershipState {
+  REQUESTED
+  CONFIRMED
+  DECLINED
+  ENDED
+}
+
+/// A student in a club (a MEMBERSHIP field's option). Every request keeps its
+/// own row: REQUESTED -> CONFIRMED | DECLINED, CONFIRMED -> ENDED; asking again
+/// after a decline is a new row. Capacity counts CONFIRMED rows only. The note
+/// is only a note ("Paid at the office, receipt 412"). Raw SQL: one open
+/// (REQUESTED or CONFIRMED) row per student and club. The option is joined on
+/// (optionId, fieldId), so it can only be one of the field's own options.
+model Membership {
+  id          String             @id @default(uuid())
+  studentId   String
+  student     Student            @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  fieldId     String
+  field       StudentField       @relation(fields: [fieldId], references: [id], onDelete: Restrict)
+  optionId    String
+  option      StudentFieldOption @relation(fields: [optionId, fieldId], references: [id, fieldId], onDelete: Restrict)
+  state       MembershipState
+  note        String?
+  requestedAt DateTime           @default(now())
+  requestedBy String?
+  decidedAt   DateTime?
+  decidedBy   String?
+  endedOn     DateTime?          @db.Date
+
+  @@index([optionId, state])
+  @@index([studentId, state])
+  @@index([state, requestedAt])
 }
 
 /// A person's QR sign-in credential. The QR image encodes `CTS1:<id>.<secret>`;
@@ -631,6 +920,10 @@ model QrCredential {
   /// Hash of the short code printed under the QR, for typing in by hand.
   /// Null on cards issued before card codes existed.
   codeHash   String? @unique
+  /// Which key the card can be shown again with (see qrKeys.ts): the QR secret
+  /// and the code are derived from that key and this row's id, never stored.
+  /// Null on cards made before showing again existed: those cannot be shown.
+  keyVersion Int?
 
   issuedByUserId String?
   revokedAt      DateTime?
@@ -653,12 +946,12 @@ enum TimetableStage {
 }
 
 model Timetable {
-  id              String         @id @default(cuid())
+  id              String            @id @default(cuid())
   name            String
-  note            String         @default("")
-  stage           TimetableStage @default(DRAFT)
-  cells           Json           // Record<CellKey, Cell>
-  config          Json           // TimetableConfig (includes grid)
+  note            String            @default("")
+  stage           TimetableStage    @default(DRAFT)
+  cells           Json // Record<CellKey, Cell>
+  config          Json // TimetableConfig (includes grid)
   basedOnId       String?
   basedOnName     String?
   configFromId    String?
@@ -666,12 +959,71 @@ model Timetable {
   lastGeneration  Json?
   createdByUserId String?
   createdByName   String
-  version         Int            @default(1)
-  createdAt       DateTime       @default(now())
-  updatedAt       DateTime       @updatedAt
+  version         Int               @default(1)
+  createdAt       DateTime          @default(now())
+  updatedAt       DateTime          @updatedAt
   generations     GenerationRun[]
+  /// Who may change it: OPEN = anyone holding the edit permissions; LISTED =
+  /// the developer and the accounts in `editors`. Set by the developer only.
+  editAccess      EditAccess        @default(LISTED)
+  editors         TimetableEditor[]
 
   @@index([stage])
+}
+
+enum EditAccess {
+  OPEN
+  LISTED
+}
+
+/// An account allowed to change a LISTED timetable (docs/design-registrar-and-history.md §3).
+model TimetableEditor {
+  timetableId String
+  timetable   Timetable @relation(fields: [timetableId], references: [id], onDelete: Cascade)
+  userId      String
+  user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  addedAt     DateTime  @default(now())
+  addedById   String?
+
+  @@id([timetableId, userId])
+  @@index([userId])
+}
+
+/// One action a person took (add a student, import 30, change a role, edit a
+/// draft's cells), kept 30 days so it can be undone (services/history.ts).
+/// Before/after images stay here: never sent to the browser or written to logs.
+model ChangeSet {
+  id           String       @id @default(cuid())
+  at           DateTime     @default(now())
+  actorId      String?
+  actorName    String
+  area         String // students | accounts | roles | timetables
+  action       String
+  summary      String // names and roll numbers only, never contacts or answers
+  count        Int
+  targetId     String?
+  undoOfId     String? // set when this set is itself an undo
+  undoneAt     DateTime?
+  undoneById   String?
+  undoneByName String?
+  items        ChangeItem[]
+
+  @@index([at])
+  @@index([area, at])
+}
+
+model ChangeItem {
+  id     String    @id @default(cuid())
+  setId  String
+  set    ChangeSet @relation(fields: [setId], references: [id], onDelete: Cascade)
+  table  String
+  rowKey String // the key; JSON of the key columns when there are two
+  part   String    @default("row") // row: a whole row came or went | edit: only the columns and timetable parts that changed
+  before Json? // null: the row did not exist
+  after  Json?
+
+  @@index([setId])
+  @@index([table, rowKey])
 }
 
 enum GenerationStatus {
@@ -715,6 +1067,7 @@ enum AttendanceMethod {
   SCAN
   TYPED_CODE
   BY_HAND
+  FACE
 }
 
 /// The standing times, one row ("default"). "HH:MM", 24-hour.
@@ -741,6 +1094,9 @@ model AttendanceMark {
   id             String           @id @default(cuid())
   date           String
   teacherKey     String
+  teacherId      String
+  teacher        Teacher          @relation(fields: [teacherId], references: [id], onDelete: Restrict)
+  /// The name on the day, so an old register reads as it did.
   teacherName    String
   status         AttendanceStatus
   arrivedAt      DateTime?
@@ -748,10 +1104,17 @@ model AttendanceMark {
   method         AttendanceMethod
   markedByUserId String?
   note           String           @default("")
+  /// FACE marks only: how sure the kiosk was, which kiosk, and whether the
+  /// time came from the kiosk's own clock (no anchor after a reboot offline).
+  faceScore      Float?
+  deviceId       String?
+  timeFromKiosk  Boolean          @default(false)
   createdAt      DateTime         @default(now())
   updatedAt      DateTime         @updatedAt
 
   @@unique([date, teacherKey])
+  @@unique([date, teacherId])
+  @@index([teacherId, date])
   @@index([date])
 }
 
@@ -779,6 +1142,8 @@ enum LeaveStatus {
 model LeaveRequest {
   id                String      @id @default(cuid())
   teacherKey        String
+  teacherId         String
+  teacher           Teacher     @relation(fields: [teacherId], references: [id], onDelete: Restrict)
   teacherName       String
   fromDate          String
   toDate            String
@@ -793,6 +1158,7 @@ model LeaveRequest {
   updatedAt         DateTime    @updatedAt
 
   @@index([teacherKey, fromDate])
+  @@index([teacherId, fromDate])
   @@index([status])
 }
 
@@ -813,6 +1179,26 @@ model Notification {
 
   @@index([userId, createdAt])
   @@index([subjectId])
+}
+
+/// The college's switch for one kind of notification (`services/notificationKinds.ts`).
+/// No row: the kind goes out. Changed on Management › Notifications (`notifications.manage`).
+model NotificationSwitch {
+  kind        String   @id
+  on          Boolean
+  changedById String?
+  changedAt   DateTime @default(now()) @updatedAt
+}
+
+/// One person switched a whole category off for themselves (Settings).
+/// Sign-in and security cannot be muted; `notify()` ignores a mute there.
+model NotificationMute {
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  category  String
+  createdAt DateTime @default(now())
+
+  @@id([userId, category])
 }
 
 // ----------------------------------------------------------------------------
@@ -840,8 +1226,12 @@ model CoverAssignment {
   period           Int
   sectionId        String
   absentKey        String
+  absentTeacherId  String
+  absentTeacher    Teacher   @relation("CoverAbsent", fields: [absentTeacherId], references: [id], onDelete: Restrict)
   absentName       String
   coverKey         String
+  coverTeacherId   String
+  coverTeacher     Teacher   @relation("CoverTeacher", fields: [coverTeacherId], references: [id], onDelete: Restrict)
   coverName        String
   assignedByUserId String?
   releasedAt       DateTime?
@@ -858,6 +1248,8 @@ model CoverAssignment {
 
   @@index([date])
   @@index([date, absentKey])
+  @@index([absentTeacherId, date])
+  @@index([coverTeacherId, date])
 }
 
 /// A line between one teacher and the office. `threadUserId` is the teacher's
@@ -878,4 +1270,590 @@ model Message {
   createdAt     DateTime  @default(now())
 
   @@index([threadUserId, createdAt])
+}
+
+/// Study material a teacher shares with some of their classes. The file itself
+/// sits on disk under `storedName` (never in the database); `fileName` is what
+/// the teacher called it and what a download is named. Re-uploading replaces the
+/// file and bumps `version`. Which classes can see it is `MaterialAudience`.
+model Material {
+  id          String   @id @default(cuid())
+  ownerUserId String
+  owner       User     @relation(fields: [ownerUserId], references: [id], onDelete: Cascade)
+  title       String
+  note        String   @default("")
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  audience MaterialAudience[]
+  files    MaterialFile[]
+
+  @@index([ownerUserId, updatedAt])
+}
+
+/// One class (a timetable section id) that can see a piece of material.
+model MaterialAudience {
+  materialId String
+  material   Material @relation(fields: [materialId], references: [id], onDelete: Cascade)
+  sectionId  String
+
+  @@id([materialId, sectionId])
+  @@index([sectionId])
+}
+
+// ----------------------------------------------------------------------------
+// Face attendance (added 2026-10-08; design: docs/design-face-attendance.md)
+//
+// Matching happens on the kiosk; the server keeps fingerprints (embeddings,
+// never photos), sealed with the FACE key (auth/faceKey.ts). No foreign key to
+// Teacher on purpose: deleting a teacher must leave the tombstone so kiosks
+// learn to forget them. deleteTeacher and deactivateUser revoke in their own
+// transaction; a sweep revokes enrolments whose teacher is gone or whose
+// account is off.
+// ----------------------------------------------------------------------------
+
+enum FaceSubject {
+  TEACHER
+  STUDENT // unused until students can be enrolled
+}
+
+model FaceEnrolment {
+  id            String      @id @default(cuid())
+  subjectType   FaceSubject
+  /// TEACHER: Teacher.id (not employeeCode, which can be edited; not teacherKey).
+  subjectId     String
+  /// = subjectId for a TEACHER, as a real link (a live enrolment always has it).
+  teacherId     String?
+  teacher       Teacher?    @relation(fields: [teacherId], references: [id], onDelete: Restrict)
+  modelVersion  String
+  /// Up to 5 vectors, sealed with the FACE key. Empty once revoked.
+  templates     Bytes
+  templateCount Int
+  quality       Float
+  /// Another enrolment id when the face was close to it at enrolment.
+  lookAlikeOf   String?
+  /// Sync sequence from FaceCounter, set in the same transaction as the write.
+  seq           Int
+  enrolledById  String
+  deviceId      String?
+  /// Tombstone: templates emptied, row kept so kiosks learn it.
+  revokedAt     DateTime?
+  revokedWhy    String?
+  createdAt     DateTime    @default(now())
+  updatedAt     DateTime    @updatedAt
+
+  @@unique([subjectType, subjectId, modelVersion])
+  @@index([seq])
+  @@index([teacherId])
+}
+
+/// One row. Each enrolment write takes `n + 1` with UPDATE ... RETURNING in
+/// the same transaction (the row lock orders writers) and stores it as `seq`.
+model FaceCounter {
+  id String @id @default("default")
+  n  Int    @default(0)
+}
+
+/// Append-only record of consent given and withdrawn. The audit log is
+/// best-effort, so it cannot be the record.
+model FaceConsent {
+  id            String      @id @default(cuid())
+  subjectType   FaceSubject
+  subjectId     String
+  /// = subjectId for a TEACHER, as a real link.
+  teacherId     String?
+  teacher       Teacher?    @relation(fields: [teacherId], references: [id], onDelete: Restrict)
+  /// "given" | "withdrawn"
+  action        String
+  /// The wording they saw (English + Hindi).
+  noticeVersion String
+  recordedById  String
+  deviceId      String?
+  at            DateTime    @default(now())
+
+  @@index([subjectType, subjectId])
+  @@index([teacherId])
+}
+
+/// A kiosk. Its token is shown once when registered; only the hash is kept.
+model FaceDevice {
+  id           String    @id @default(cuid())
+  name         String
+  tokenHash    String    @unique
+  lastSyncAt   DateTime?
+  lastSeenAt   DateTime?
+  modelVersion String?
+  revokedAt    DateTime?
+  createdAt    DateTime  @default(now())
+
+  sightings FaceSighting[]
+}
+
+/// One per sighting a kiosk sends; id = the kiosk's own UUID, so a retried
+/// batch is recognised and never marks twice.
+model FaceSighting {
+  id             String     @id
+  deviceId       String
+  device         FaceDevice @relation(fields: [deviceId], references: [id], onDelete: Restrict)
+  /// Who the SERVER matched the kiosk's faces to (empty when nobody); `teacherId`
+  /// links it when that teacher is on the master list. Score and margin are the server's.
+  subjectId      String
+  teacherId      String?
+  teacher        Teacher?   @relation(fields: [teacherId], references: [id], onDelete: Restrict)
+  at             DateTime
+  score          Float
+  margin         Float
+  liveness       Float?
+  clockFromKiosk Boolean    @default(false)
+  /// "marked" | "already" | "refused:<why>"
+  result         String
+  receivedAt     DateTime   @default(now())
+
+  @@index([deviceId, receivedAt])
+  @@index([subjectId, at])
+  @@index([teacherId, at])
+}
+
+/// One row ("default"): matching thresholds and how long a kiosk library lives.
+model FaceSettings {
+  id                String   @id @default("default")
+  similarity        Float    @default(0.45)
+  margin            Float    @default(0.08)
+  framesNeeded      Int      @default(3)
+  framesWindow      Int      @default(5)
+  livenessRequired  Boolean  @default(true)
+  libraryDays       Int      @default(7)
+  modelVersion      String   @default("")
+  noticeVersion     String   @default("v2")
+  /// Face SIGN-IN (not attendance): the median best similarity over the probes
+  /// must reach this. 0.5 on AuraFace is a starting operating point, to be
+  /// checked in a pilot (docs/design-face-login.md §3), not a probability.
+  loginSimilarity   Float    @default(0.5)
+  loginModelVersion String   @default("auraface-v1")
+  /// How teachers are marked at the attendance desk: "card", "face" or
+  /// "card_or_face". Marking by hand from the list always works.
+  deskMarking       String   @default("card_or_face")
+  updatedAt         DateTime @updatedAt
+}
+
+// ----------------------------------------------------------------------------
+// Face SIGN-IN for staff (added 2026-10-08; design: docs/design-face-login.md)
+//
+// A face on a device the person already trusted. The device holds a
+// non-extractable key; the server keeps only its public half. Templates are
+// sealed with the FACE key. Separate from FaceEnrolment on purpose: the kiosk
+// sync never sees these.
+// ----------------------------------------------------------------------------
+
+/// One per (user, model). Templates are emptied (row kept) when revoked.
+model FaceLogin {
+  id            String    @id @default(cuid())
+  userId        String
+  user          User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  modelVersion  String
+  templates     Bytes
+  templateCount Int
+  quality       Float
+  revokedAt     DateTime?
+  revokedWhy    String?
+  lastUsedAt    DateTime?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  @@unique([userId, modelVersion])
+}
+
+/// A browser or phone that holds a signing key for this person.
+model FaceLoginDevice {
+  id              String    @id @default(cuid())
+  userId          String
+  user            User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  /// SPKI of the ECDSA P-256 public key, base64.
+  publicKey       String
+  label           String
+  createdAt       DateTime  @default(now())
+  lastUsedAt      DateTime?
+  revokedAt       DateTime?
+  revokedWhy      String?
+  /// Failed tries in the current window; locks the device at the limit. Updated
+  /// with one atomic UPDATE (services/faceLogin.ts), never read-then-write.
+  failures        Int       @default(0)
+  failWindowStart DateTime?
+  lockedUntil     DateTime?
+  lockouts        Int       @default(0)
+  lockoutsSince   DateTime?
+
+  @@index([userId])
+}
+
+/// Append-only: sign-in consent given and withdrawn (the audit log is best-effort).
+model FaceLoginConsent {
+  id            String   @id @default(cuid())
+  userId        String
+  /// "given" | "withdrawn"
+  action        String
+  noticeVersion String
+  deviceId      String?
+  at            DateTime @default(now())
+
+  @@index([userId])
+}
+
+// ----------------------------------------------------------------------------
+// Student attendance, class by class (added 2026-10-09)
+// Design: docs/design-class-attendance.md
+// ----------------------------------------------------------------------------
+
+enum StudentMarkHow {
+  SCAN
+  BY_HAND
+}
+
+/// One class meeting's attendance: one class, one period, one day. Everyone in
+/// the class that day is on it from the start, absent until marked.
+model ClassAttendance {
+  id             String              @id @default(cuid())
+  date           String
+  period         Int
+  sectionId      String
+  section        Section             @relation(fields: [sectionId], references: [id], onDelete: Restrict)
+  /// The published timetable's class id and names on the day, kept as copies.
+  classId        String
+  className      String
+  subjectName    String
+  /// Who took the class: the cover teacher when it was covered.
+  teacherKey     String
+  teacherName    String
+  startsAt       String
+  endsAt         String
+  openedByUserId String?
+  /// True when some of this register was marked on a phone away from the server and sent later.
+  offline        Boolean             @default(false)
+  students       StudentAttendance[]
+  createdAt      DateTime            @default(now())
+  updatedAt      DateTime            @updatedAt
+
+  @@unique([date, period, sectionId])
+  @@index([teacherKey, date])
+}
+
+/// A student's photo, shown to the teacher on each scan so they can see the
+/// code is in the right hands. Its own table, so lists never load the bytes.
+/// Every photo a student has had, kept for good (copied here before one is replaced or
+/// removed). No route reads it; office backup only. No foreign key: it outlives the student.
+model StudentPhotoArchive {
+  id           String   @id @default(cuid())
+  studentId    String
+  bytes        Bytes
+  mime         String
+  takenAt      DateTime
+  archivedAt   DateTime @default(now())
+  archivedById String?
+  reason       String
+
+  @@index([studentId, archivedAt])
+}
+
+model StudentPhoto {
+  studentId       String   @id
+  student         Student  @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  bytes           Bytes
+  mime            String
+  updatedByUserId String?
+  updatedAt       DateTime @updatedAt
+}
+
+/// One student on one class meeting's sheet.
+model StudentAttendance {
+  id             String          @id @default(cuid())
+  sheetId        String
+  sheet          ClassAttendance @relation(fields: [sheetId], references: [id], onDelete: Cascade)
+  studentId      String
+  student        Student         @relation(fields: [studentId], references: [id], onDelete: Restrict)
+  present        Boolean         @default(false)
+  how            StudentMarkHow?
+  markedAt       DateTime?
+  markedByUserId String?
+
+  @@unique([sheetId, studentId])
+  @@index([studentId])
+}
+
+// ----------------------------------------------------------------------------
+// Notice board and homework (added 2026-10-14; design: docs/design-student-portal.md)
+//
+// Classes are catalogue Section ids, so a notice or a piece of homework keeps its
+// class when a new timetable is published. Authors are kept as copies (name) next
+// to their account id, so a line still reads well after an account is gone.
+// ----------------------------------------------------------------------------
+
+enum NoticeTarget {
+  STREAM
+  CLASS
+  // One student (Student.id) or one teacher's sign-in (User.id).
+  STUDENT
+  TEACHER
+}
+
+/// One post on the students' notice board: from the office (to everyone, streams
+/// or classes) or from a teacher (to classes they teach).
+model Announcement {
+  id           String                 @id @default(cuid())
+  title        String
+  body         String
+  /// Shown through this college day ("YYYY-MM-DD"); null = until it is removed.
+  until        String?
+  /// The whole college; otherwise `audience` says who.
+  everyone     Boolean                @default(false)
+  byTeacher    Boolean                @default(false)
+  authorUserId String?
+  authorName   String
+  audience     AnnouncementAudience[]
+  createdAt    DateTime               @default(now())
+  updatedAt    DateTime               @updatedAt
+
+  @@index([everyone, createdAt])
+  @@index([authorUserId, createdAt])
+}
+
+/// A stream (Stream.id) or a class (Section.id) that sees a notice.
+model AnnouncementAudience {
+  announcementId String
+  announcement   Announcement @relation(fields: [announcementId], references: [id], onDelete: Cascade)
+  kind           NoticeTarget
+  targetId       String
+
+  @@id([announcementId, targetId])
+  @@index([targetId])
+}
+
+/// One piece of homework for one class and subject. When on `dueDate` it is due
+/// is worked out from the published timetable on reading (services/homework.ts).
+model Homework {
+  id            String   @id @default(cuid())
+  sectionId     String
+  section       Section  @relation(fields: [sectionId], references: [id], onDelete: Restrict)
+  subjectId     String
+  subjectName   String
+  title         String
+  details       String   @default("")
+  dueDate       String
+  teacherUserId String?
+  teacherName   String
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  files HomeworkFile[]
+
+  @@index([sectionId, dueDate])
+  @@index([teacherUserId, dueDate])
+}
+
+/// One file a teacher sent (services/uploads.ts). Bytes live on disk in MATERIAL_DIR
+/// under `storedName`; a picture may have a small copy under `previewName`. Sent but
+/// not yet on a post: `attachedAt` null (swept after 24 h). Taken off every post:
+/// `removedAt` set (bytes swept after 30 days). Bytes of a file on a post are never
+/// deleted. `sha256` "" = made before sums were kept.
+/// Design: docs/superpowers/specs/2026-11-25-drive-upload-design.md.
+model StoredFile {
+  id          String    @id @default(cuid())
+  ownerUserId String?
+  owner       User?     @relation(fields: [ownerUserId], references: [id], onDelete: SetNull)
+  fileName    String
+  mimeType    String
+  /// The extension from @core FILE_KINDS ("pdf", "jpg"…).
+  kind        String
+  sizeBytes   Int
+  storedName  String    @unique
+  sha256      String
+  previewName String?
+  createdAt   DateTime  @default(now())
+  attachedAt  DateTime?
+  removedAt   DateTime?
+
+  materials MaterialFile[]
+  homework  HomeworkFile[]
+
+  @@index([ownerUserId, createdAt])
+  @@index([attachedAt])
+  @@index([removedAt])
+}
+
+/// A file on a piece of study material, in the teacher's order, with its own caption.
+model MaterialFile {
+  materialId String
+  material   Material   @relation(fields: [materialId], references: [id], onDelete: Cascade)
+  fileId     String
+  file       StoredFile @relation(fields: [fileId], references: [id], onDelete: Restrict)
+  caption    String     @default("")
+  position   Int
+
+  @@id([materialId, fileId])
+  @@index([fileId])
+}
+
+/// A file on a piece of homework, in the teacher's order, with its own caption.
+model HomeworkFile {
+  homeworkId String
+  homework   Homework   @relation(fields: [homeworkId], references: [id], onDelete: Cascade)
+  fileId     String
+  file       StoredFile @relation(fields: [fileId], references: [id], onDelete: Restrict)
+  caption    String     @default("")
+  position   Int
+
+  @@id([homeworkId, fileId])
+  @@index([fileId])
+}
+
+/// A student's private chat with one teacher about a doubt (docs/superpowers/specs/2026-11-19-student-connections-design.md §6).
+/// One thread per student and teacher. The office has no screen for these.
+model DoubtThread {
+  id            String    @id @default(cuid())
+  studentId     String
+  student       Student   @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  teacherId     String
+  teacher       Teacher   @relation(fields: [teacherId], references: [id], onDelete: Cascade)
+  /// The student's class (Section.id) when last written, for grouping on the teacher's side.
+  sectionId     String
+  lastAt        DateTime  @default(now())
+  /// "student" or "teacher".
+  lastFrom      String
+  studentReadAt DateTime?
+  teacherReadAt DateTime?
+  /// The teacher marked it answered; a new student message clears it.
+  answeredAt    DateTime?
+  /// The teacher paused this student until then.
+  pausedUntil   DateTime?
+  createdAt     DateTime  @default(now())
+
+  messages DoubtMessage[]
+
+  @@unique([studentId, teacherId])
+  @@index([teacherId, lastAt])
+}
+
+model DoubtMessage {
+  id           String      @id @default(cuid())
+  threadId     String
+  thread       DoubtThread @relation(fields: [threadId], references: [id], onDelete: Cascade)
+  fromStudent  Boolean
+  /// The real account that wrote it.
+  authorUserId String?
+  body         String
+  createdAt    DateTime    @default(now())
+
+  @@index([threadId, createdAt])
+}
+
+/// The office asks students to fill in one field (design §7).
+model FieldRequest {
+  id              String       @id @default(cuid())
+  fieldId         String
+  field           StudentField @relation(fields: [fieldId], references: [id], onDelete: Restrict)
+  note            String
+  /// Last day, "YYYY-MM-DD"; null = until closed.
+  until           String?
+  everyone        Boolean      @default(false)
+  createdByUserId String?
+  createdByName   String
+  createdAt       DateTime     @default(now())
+  closedAt        DateTime?
+  /// A must-answer request opens as a full screen in the student app until answered.
+  mandatory       Boolean      @default(false)
+
+  audience FieldRequestAudience[]
+
+  @@index([closedAt, createdAt])
+}
+
+model FieldRequestAudience {
+  requestId String
+  request   FieldRequest @relation(fields: [requestId], references: [id], onDelete: Cascade)
+  kind      NoticeTarget
+  targetId  String
+
+  @@id([requestId, targetId])
+}
+
+/// A line of screen text the office rewrote or hid in the wording studio
+/// (services/uiText.ts). The screens swap the words as plain text only.
+model UiText {
+  id        String   @id @default(uuid())
+  /// Which app: office, teacher, student or signin.
+  app       String
+  /// The page it applies to, or "*" for every page of that app.
+  place     String
+  /// The words as built into the screen.
+  original  String
+  /// The new words; null when the line is only hidden.
+  text      String?
+  hidden    Boolean  @default(false)
+  version   Int      @default(1)
+  updatedBy String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([app, place, original])
+}
+
+// ---- Library hours (services/library.ts) ------------------------------------------------
+
+enum LibraryVisitState {
+  IN // scanned in, not out yet
+  OUT // scanned out: the minutes count
+  CANCELLED // the librarian wiped a visit in progress
+  NOT_SCANNED_OUT // still open when the day ended: counts nothing
+}
+
+/// Hours given to a student for one month ("YYYY-MM"), in minutes. A negative
+/// row takes some back and always has a reason. Rows are never changed.
+model LibraryGrant {
+  id        String   @id @default(uuid())
+  studentId String
+  student   Student  @relation(fields: [studentId], references: [id], onDelete: Restrict)
+  month     String
+  minutes   Int
+  reason    String?
+  byUserId  String?
+  createdAt DateTime @default(now())
+
+  @@index([studentId, month])
+}
+
+/// One visit to the library, scanned in at the desk and out again. The real
+/// record: the librarian can cancel one still in progress but never edits one.
+/// At most one IN visit per student (partial unique index in the migration).
+model LibraryVisit {
+  id                String            @id @default(uuid())
+  studentId         String
+  student           Student           @relation(fields: [studentId], references: [id], onDelete: Restrict)
+  day               String
+  state             LibraryVisitState @default(IN)
+  inAt              DateTime          @default(now())
+  outAt             DateTime?
+  minutes           Int?
+  inByUserId        String?
+  outByUserId       String?
+  cancelledByUserId String?
+  cancelledAt       DateTime?
+
+  @@index([studentId, day])
+  @@index([state, day])
+}
+
+/// The librarian's total for one student's day, over what the visits add up to.
+/// Added, never changed: the newest row for a day wins and older ones stay.
+model LibraryDayFix {
+  id        String   @id @default(uuid())
+  studentId String
+  student   Student  @relation(fields: [studentId], references: [id], onDelete: Restrict)
+  day       String
+  minutes   Int
+  reason    String
+  byUserId  String?
+  createdAt DateTime @default(now())
+  /// Order of saving, so two totals saved in the same moment still have a newest.
+  seq       Int      @default(autoincrement())
+
+  @@index([studentId, day, createdAt])
 }

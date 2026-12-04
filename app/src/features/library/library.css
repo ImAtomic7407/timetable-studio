@@ -1,0 +1,117 @@
+/* Library desk, the hour wheel and the library part of a student's page. Colours only from tokens.css. */
+
+/* ── The desk ─────────────────────────────────────────────── */
+.lib-desk { display: grid; gap: 20px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 24rem), 1fr)); align-items: start; }
+.lib-cam-card, .lib-now { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-lg, 14px); padding: clamp(12px, 2.5vw, 18px); display: grid; gap: 12px; min-width: 0; }
+.lib-cam { position: relative; aspect-ratio: 4 / 3; border-radius: var(--r-md, 10px); overflow: hidden; background: var(--cam-ground); }
+.lib-cam video { position: absolute; inset: 0; inline-size: 100%; block-size: 100%; object-fit: cover; }
+.lib-cam video[data-live="false"] { visibility: hidden; }
+.lib-frame { position: absolute; inset: 50% auto auto 50%; translate: -50% -50%; inline-size: min(56%, 260px); aspect-ratio: 1; border: 3px solid var(--over-cam-line); border-radius: 18px; box-shadow: 0 0 0 100vmax color-mix(in srgb, var(--cam-ground) 28%, transparent); }
+.lib-cam.f-in .lib-frame { border-color: var(--ok); animation: lib-pulse .5s ease-out; }
+.lib-cam.f-out .lib-frame { border-color: var(--cam-same); animation: lib-pulse .5s ease-out; }
+.lib-cam.f-wait .lib-frame { border-color: var(--warn); }
+.lib-cam.f-bad .lib-frame { border-color: var(--cam-bad); animation: lib-pulse .5s ease-out; }
+@keyframes lib-pulse { from { scale: 1.08; } to { scale: 1; } }
+@media (prefers-reduced-motion: reduce) { .lib-frame { animation: none !important; } }
+.lib-idle { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; gap: 12px; padding: 20px; text-align: center; color: var(--over-cam-ink); }
+.lib-rule { margin: 0; color: var(--mute); font-size: 13px; }
+/* Students › Scan a card: the same camera, smaller, with one line under it. */
+.lib-cam-small { inline-size: min(100%, 26rem); margin-inline: auto; }
+.lib-scan-line { margin: 12px 0 0; text-align: center; color: var(--ink-2); font-size: 14px; }
+.lib-scan-line.is-bad { color: var(--danger); font-weight: 600; }
+
+.lib-strip-wrap { min-block-size: 76px; }
+/* The tone shows as a whole tinted box with a matching outline, never a bar down one side. */
+.lib-strip { display: flex; align-items: center; gap: 14px; padding: 12px 14px 12px 12px; border-radius: var(--r-md, 10px); background: var(--ok-bg); border: 1px solid var(--ok); animation: lib-in .3s ease-out; }
+.lib-strip.t-out { background: var(--brand-soft); border-color: var(--brand-line); }
+.lib-strip.t-wait { background: var(--warn-bg); border-color: var(--warn); }
+.lib-strip.t-bad { background: var(--danger-bg); border-color: var(--danger); }
+@keyframes lib-in { from { opacity: 0; translate: 0 6px; } to { opacity: 1; translate: 0 0; } }
+@media (prefers-reduced-motion: reduce) { .lib-strip { animation: none; } }
+.lib-face { flex: none; inline-size: 52px; block-size: 52px; border-radius: 50%; overflow: hidden; display: grid; place-items: center; background: var(--brand-soft); color: var(--brand-text); font-weight: 700; }
+.lib-face.bad { background: var(--danger); color: var(--on-brand); }
+.lib-face img { inline-size: 100%; block-size: 100%; object-fit: cover; }
+.lib-strip-text { display: grid; gap: 2px; min-width: 0; }
+.lib-strip-text b { font-family: var(--display, inherit); font-size: clamp(17px, 2.4vw, 21px); line-height: 1.2; overflow-wrap: anywhere; }
+.lib-strip-text span { color: var(--ink-2); font-size: 14px; }
+
+.lib-now h2 { margin: 0; font-size: 16px; display: flex; align-items: center; gap: 8px; }
+.lib-count { font-size: 12px; font-weight: 700; padding: 1px 8px; border-radius: 99px; background: var(--accent-soft); color: var(--accent-text); border: 1px solid var(--accent-line); }
+.lib-empty { margin: 0; color: var(--mute); }
+.lib-inside { list-style: none; margin: 0; padding: 0; display: grid; }
+.lib-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; padding: 10px 0; border-block-start: 1px solid var(--line); }
+.lib-row:first-child { border-block-start: 0; }
+.lib-who { flex: 1 1 12rem; display: grid; min-width: 0; }
+.lib-who small, .lib-so-far small { color: var(--mute); font-size: 12px; }
+.lib-so-far { display: grid; justify-items: end; font-variant-numeric: tabular-nums; }
+.lib-ask { flex-basis: 100%; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; justify-content: flex-end; color: var(--ink-2); font-size: 13px; }
+.lib-row.asking { background: var(--danger-bg); margin-inline: -10px; padding-inline: 10px; border-radius: var(--r-md, 10px); }
+
+/* ── The hour wheel ───────────────────────────────────────── */
+.hw { --step: 44px; position: relative; isolation: isolate; flex: none; inline-size: clamp(8.5rem, 34vw, 11rem); block-size: calc(var(--step) * 5); }
+.hw-lens { position: absolute; z-index: 0; inset-inline: 0; inset-block-start: calc(var(--step) * 2); block-size: var(--step); border-radius: 10px; background: var(--brand-soft); border: 1px solid var(--brand-line); pointer-events: none; }
+.hw-list {
+  position: relative; z-index: 1; block-size: 100%; overflow-y: auto; overscroll-behavior: contain;
+  scroll-snap-type: y mandatory; padding-block: calc(var(--step) * 2); scrollbar-width: none; border-radius: 12px;
+  mask-image: linear-gradient(to bottom, transparent, var(--ink) 30%, var(--ink) 70%, transparent);
+}
+.hw-list::-webkit-scrollbar { display: none; }
+.hw-list:focus-visible { outline: 2px solid var(--focus); outline-offset: 3px; }
+.hw-step {
+  block-size: var(--step); display: grid; place-items: center; scroll-snap-align: center; cursor: pointer; user-select: none;
+  font-variant-numeric: tabular-nums; color: var(--ink-2); font-size: 15px;
+  opacity: calc(1 - var(--d, 0) * .24); transform: perspective(320px) rotateX(calc(var(--d, 0) * 12deg)) scale(calc(1 - var(--d, 0) * .06));
+  transition: color .12s, font-size .12s;
+}
+.hw-step.on { color: var(--brand-text); font-weight: 700; font-size: 19px; }
+@media (prefers-reduced-motion: reduce) { .hw-step { transform: none; transition: none; } }
+
+/* ── On a student's page ──────────────────────────────────── */
+.lib-part { display: grid; gap: 14px; }
+.lib-none, .lib-ahead { margin: 0; color: var(--ink-2); }
+.lib-month { display: grid; gap: 10px; }
+.lib-figures { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.lib-figures span { display: grid; gap: 2px; padding: 10px 12px; border-radius: var(--r-md, 10px); background: var(--surface-2); border: 1px solid var(--line); }
+.lib-figures small { color: var(--mute); font-size: 12px; }
+.lib-figures b { font-size: clamp(16px, 2.2vw, 20px); font-variant-numeric: tabular-nums; }
+.lib-figures .left b { color: var(--brand-text); }
+.lib-figures .clear b { color: var(--ok); }
+.lib-bar { block-size: 8px; border-radius: 99px; background: var(--surface-2); border: 1px solid var(--line); overflow: hidden; }
+.lib-bar i { display: block; block-size: 100%; background: var(--brand); border-radius: inherit; }
+.lib-pace { margin: 0; color: var(--ink-2); font-size: 13px; }
+.lib-give { justify-self: start; }
+.lib-months { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.lib-months li { display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: 13px; color: var(--ink-2); }
+.lib-months b { color: var(--ink); min-inline-size: 6.5rem; }
+.lib-carried { color: var(--warn); }
+.lib-cleared { color: var(--ok); }
+.lib-sub { margin: 4px 0 0; font-size: 13px; color: var(--mute); font-weight: 600; }
+.lib-days { list-style: none; margin: 0; padding: 0; display: grid; }
+.lib-days > li { padding: 8px 0; border-block-start: 1px solid var(--line); display: grid; gap: 4px; }
+.lib-days > li:first-child { border-block-start: 0; }
+.lib-day-head { display: flex; align-items: center; gap: 10px; }
+.lib-day-head b { flex: 1; font-weight: 600; }
+.lib-day-total { font-variant-numeric: tabular-nums; font-weight: 600; }
+.lib-days > li.fixed .lib-day-total { color: var(--brand-text); }
+.lib-day-note, .lib-day-scans { margin: 0; font-size: 12.5px; color: var(--ink-2); }
+.lib-day-scans { color: var(--mute); }
+.lib-day-earlier, .lib-grants { font-size: 13px; color: var(--ink-2); }
+.lib-day-earlier ul, .lib-grants ul { margin: 6px 0 0; padding-inline-start: 18px; display: grid; gap: 4px; }
+.lib-grants summary, .lib-day-earlier summary { cursor: pointer; color: var(--ink); }
+.lib-why { color: var(--mute); }
+
+.lib-form { display: grid; gap: 12px; padding: 14px; border-radius: var(--r-md, 10px); background: var(--surface-2); border: 1px solid var(--line); }
+.lib-form-row { display: flex; flex-wrap: wrap; gap: 18px; align-items: center; }
+.lib-form-side { flex: 1 1 14rem; display: grid; gap: 12px; min-width: 0; }
+.lib-seg { border: 0; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 8px; }
+.lib-seg legend { font-size: 12px; color: var(--mute); margin-block-end: 6px; padding: 0; }
+.lib-seg label, .lib-check { display: inline-flex; align-items: center; gap: 6px; font-size: 14px; }
+.lib-seg label { padding: 6px 12px; border-radius: 99px; border: 1px solid var(--line-2); background: var(--surface); cursor: pointer; }
+.lib-seg label:has(input:checked) { border-color: var(--brand); background: var(--brand-soft); color: var(--brand-text); font-weight: 600; }
+.lib-seg input { accent-color: var(--brand); }
+.lib-field { display: grid; gap: 4px; font-size: 12px; color: var(--mute); min-width: 0; }
+.lib-field input, .lib-field select { font: inherit; font-size: 14px; color: var(--ink); background: var(--surface); border: 1px solid var(--line-2); border-radius: var(--r-md, 10px); padding: 7px 10px; min-width: 0; }
+.lib-fix-row { display: flex; flex-wrap: wrap; gap: 10px; align-items: end; }
+.lib-field.grow { flex: 1 1 12rem; }
+.lib-form-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
+.lib-err { margin: 0; color: var(--danger); font-size: 13px; }

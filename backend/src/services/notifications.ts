@@ -1,6 +1,7 @@
 import { prisma } from "../db/client.js";
 import { NotFoundError } from "./errors.js";
 import { announce } from "./live.js";
+import { cached } from "../cache/index.js";
 
 /**
  * In-app notifications: a short line for one person, with the page it is
@@ -8,18 +9,8 @@ import { announce } from "./live.js";
  * sent outside the system.
  */
 
-export type NotificationKind =
-  | "leave.requested"
-  | "leave.approved"
-  | "leave.declined"
-  | "leave.cancelled"
-  | "leave.added"
-  | "cover.assigned"
-  | "cover.released"
-  | "cover.declined"
-  | "cover.kept"
-  | "message.toOffice"
-  | "message.toTeacher";
+export type { NotificationKind } from "./notificationKinds.js";
+import { KINDS, mutable, type NotificationKind } from "./notificationKinds.js";
 
 export type NewNotification = {
   kind: NotificationKind;
@@ -41,10 +32,24 @@ export type NotificationOut = {
   createdAt: string;
 };
 
-/** Send one notification to each of `userIds` (duplicates and blanks dropped). */
+/**
+ * Send one notification to each of `userIds` (duplicates and blanks dropped),
+ * unless the college switched this kind off (Management › Notifications) or a
+ * person switched its category off for themselves (Settings). Sign-in and
+ * security always go.
+ */
 export async function notify(userIds: (string | null | undefined)[], n: NewNotification) {
-  const ids = [...new Set(userIds.filter((x): x is string => !!x))];
+  let ids = [...new Set(userIds.filter((x): x is string => !!x))];
   if (!ids.length) return;
+  const sw = await prisma.notificationSwitch.findUnique({ where: { kind: n.kind } });
+  if (sw && !sw.on) return;
+  const category = KINDS[n.kind].category;
+  if (mutable(category)) {
+    const muted = await prisma.notificationMute.findMany({ where: { category, userId: { in: ids } }, select: { userId: true } });
+    const off = new Set(muted.map((m) => m.userId));
+    ids = ids.filter((id) => !off.has(id));
+    if (!ids.length) return;
+  }
   await prisma.notification.createMany({
     data: ids.map((userId) => ({
       userId,
@@ -113,6 +118,11 @@ const out = (n: { id: string; kind: string; title: string; body: string; link: s
 
 /** The latest notifications for one person, and how many are unread. */
 export async function listFor(userId: string, limit = 30) {
+  // Read every few seconds by every open page: cached per person (any Notification write clears it).
+  return cached(`notifications:${userId}:${limit}`, () => readFor(userId, limit));
+}
+
+async function readFor(userId: string, limit: number) {
   const [items, unread] = await Promise.all([
     prisma.notification.findMany({ where: { userId }, orderBy: { createdAt: "desc" }, take: limit }),
     prisma.notification.count({ where: { userId, readAt: null } }),

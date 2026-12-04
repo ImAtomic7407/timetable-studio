@@ -1,5 +1,5 @@
 import { prisma } from "../db/client.js";
-import { NotFoundError, ValidationError, mapPrismaError } from "./errors.js";
+import { ConflictError, NotFoundError, ValidationError, mapPrismaError } from "./errors.js";
 import { getStream } from "./streams.js";
 
 /**
@@ -57,6 +57,12 @@ export async function createSection(input: SectionCreate) {
 export async function updateSection(id: string, patch: SectionUpdate) {
   const current = await getSection(id);
   if (patch.yearNumber !== undefined) await assertYearInStream(current.streamId, patch.yearNumber);
+  // Students and their history point at this class by its year and letter; changing
+  // either would move every one of them without anyone saying so.
+  const renames = (patch.yearNumber !== undefined && patch.yearNumber !== current.yearNumber) || (patch.label !== undefined && patch.label !== current.label);
+  if (renames && (await prisma.student.count({ where: { sectionId: id } })) + (await prisma.studentPlacement.count({ where: { sectionId: id } })) > 0) {
+    throw new ConflictError("Students are or were in this class, so its year and letter cannot change. Add the new class and move the students instead");
+  }
   if (patch.freePeriodsPerWeek !== undefined && patch.freePeriodsPerWeek < 0)
     throw new ValidationError("freePeriodsPerWeek cannot be negative");
   try {

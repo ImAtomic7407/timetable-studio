@@ -1,0 +1,150 @@
+/* The file list for a post (FilePicker) and the file badges shared with FileList. Colours only from tokens. */
+
+.fp { display: grid; gap: 14px; min-width: 0; }
+.fp small { color: var(--mute); font-size: 12.5px; line-height: 1.4; }
+.fp-need { color: var(--warn); }
+
+/* Phone: one button. Computer: a drop area. */
+.fp-add { display: grid; gap: 8px; justify-items: start; }
+.fp-drop {
+  display: grid; justify-items: center; gap: 6px; text-align: center;
+  padding: clamp(16px, 3vw, 24px); border: 1.5px dashed var(--line-2); border-radius: 12px;
+  background: var(--bg-soft); transition: background .15s, border-color .15s;
+}
+.fp-drop.over { background: var(--brand-soft); border-color: var(--brand); }
+.fp-drop strong { font-size: 15px; color: var(--ink); }
+.fp-btns { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; margin-top: 6px; }
+
+/* The list */
+.fp-files { border: 1px solid var(--line); border-radius: 12px; background: var(--surface); overflow: hidden; }
+.fp-head {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  padding: 8px 14px; border-bottom: 1px solid var(--line); background: var(--bg-soft);
+  font-size: 11.5px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--mute);
+}
+.fp-count { font-family: var(--mono, ui-monospace, monospace); letter-spacing: 0; text-transform: none; font-weight: 600; }
+.fp-list { list-style: none; margin: 0; padding: 0; }
+.fp-row {
+  display: grid; grid-template-columns: 52px minmax(0, 1fr) auto; gap: 4px 12px; align-items: center;
+  padding: 10px 14px; border-top: 1px solid var(--line);
+}
+.fp-row:first-child { border-top: 0; }
+.fp-main { display: grid; gap: 3px; min-width: 0; }
+.fp-name { font-size: 14px; font-weight: 600; color: var(--ink); overflow-wrap: anywhere; }
+.fp-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; font-size: 12.5px; color: var(--mute); }
+.fp-src { padding: 1px 8px; border: 1px solid var(--line); border-radius: 999px; font-size: 11.5px; color: var(--ink-2); }
+.fp-src.fp-drive { border-color: var(--brand-line); color: var(--brand-text); }
+/* Rename and Remove: two small buttons in the row's top-right corner */
+.fp-acts { display: flex; gap: 2px; align-self: start; margin: -4px -6px 0 0; }
+.fp-icon {
+  display: grid; place-items: center; width: 32px; height: 32px; border: 0; border-radius: 8px;
+  background: none; color: var(--mute); line-height: 1; cursor: pointer;
+}
+.fp-remove { font-size: 20px; }
+.fp-icon:hover { background: var(--bg-soft); color: var(--ink); }
+.fp-remove:hover { color: var(--danger); }
+.fp-icon:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.fp-rename-box {
+  display: flex; align-items: baseline; min-width: 0;
+  border-bottom: 1px solid var(--brand);
+}
+.fp-rename-in {
+  flex: 1 1 auto; min-width: 0; padding: 2px 0; border: 0; background: none;
+  color: var(--ink); font: inherit; font-size: 16px; font-weight: 600;
+}
+.fp-rename-in:focus { outline: none; }
+.fp-ext { flex: none; padding-left: 1px; font-size: 14px; font-weight: 600; color: var(--mute); }
+.fp-cap {
+  grid-column: 2 / -1; min-width: 0; padding: 6px 0; border: 0; border-bottom: 1px dashed var(--line-2);
+  border-radius: 0; background: none; color: var(--ink); font: inherit; font-size: 16px;
+}
+.fp-cap:focus { outline: none; border-bottom-color: var(--brand); border-bottom-style: solid; }
+.fp-why { grid-column: 2 / -1; margin: 0; font-size: 13px; color: var(--warn); }
+.fp-refused { background: var(--warn-bg); }
+.fp-refused .fp-name { color: var(--ink); }
+
+/* Preview or kind badge: 52 px square, also used by FileList */
+.fp-thumb {
+  display: grid; place-items: center; width: 52px; height: 52px; border-radius: 10px;
+  object-fit: cover; background: var(--bg-soft); border: 1px solid var(--line);
+}
+.fp-badge { font-size: 11px; font-weight: 800; letter-spacing: .04em; }
+.fp-k-pdf { background: var(--danger-bg); color: var(--danger); border-color: var(--danger-bg); }
+.fp-k-doc { background: var(--info-bg); color: var(--info); border-color: var(--info-bg); }
+.fp-k-img { background: var(--ok-bg); color: var(--ok); border-color: var(--ok-bg); }
+.fp-k-other { background: var(--bg-soft); color: var(--ink-2); }
+
+/* Files already on a post (teacher rows): badge, name and caption, then View / Download */
+.fp-posted { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.fp-posted-row {
+  display: grid; grid-template-columns: 40px minmax(0, 1fr) auto; gap: 6px 12px; align-items: center;
+  padding: 8px 10px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface);
+}
+.fp-posted .fp-badge {
+  display: grid; place-items: center; width: 40px; height: 40px; border-radius: 9px; border: 1px solid var(--line);
+  font-size: 10.5px;
+}
+.fp-posted-main { display: grid; gap: 2px; min-width: 0; }
+.fp-posted-cap { font-size: 13px; color: var(--ink-2); overflow-wrap: anywhere; }
+@media screen and (max-width: 560px) { .fp-posted-row { grid-template-columns: 40px minmax(0, 1fr); } .fp-posted-row .mat-btns { grid-column: 1 / -1; } }
+
+@media (prefers-reduced-motion: reduce) { .fp-drop { transition: none; } }
+
+/* ---- The files of a post as students read them (FileList) ---- */
+.fl { display: grid; gap: 10px; min-width: 0; }
+.fl-shots { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 10px; }
+.fl-shot { display: grid; gap: 4px; align-content: start; width: min(100%, 132px); min-width: 0; }
+.fl-shot-btn {
+  display: grid; place-items: center; width: 100%; aspect-ratio: 1; padding: 0; overflow: hidden; cursor: pointer;
+  border: 1px solid var(--line); border-radius: 12px; background: var(--bg-soft);
+}
+.fl-shot-btn:hover { border-color: var(--line-2); }
+.fl-shot-btn:focus-visible, .fl-main:focus-visible, .fl-save:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.fl-shot-btn img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.fl-shot-btn .fp-thumb { width: 100%; height: 100%; border: 0; border-radius: 0; font-size: 13px; }
+.fl-cap { font-size: 12.5px; line-height: 1.35; color: var(--ink-2); overflow-wrap: anywhere; }
+
+.fl-lines { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+.fl-line { display: flex; align-items: center; gap: 4px; min-width: 0; }
+.fl-main {
+  flex: 1; min-width: 0; display: flex; align-items: center; gap: 12px; padding: 8px; border: 0; border-radius: 12px;
+  background: none; color: inherit; font: inherit; text-align: left; cursor: pointer;
+}
+.fl-main:hover { background: var(--bg-soft); }
+.fl-main .fp-thumb { flex: none; width: 40px; height: 40px; border-radius: 9px; font-size: 10.5px; }
+.fl-text { display: grid; gap: 1px; min-width: 0; }
+.fl-text b { font-size: 14px; font-weight: 600; color: var(--ink); overflow-wrap: anywhere; }
+.fl-text em { font-style: normal; font-size: 13px; color: var(--ink-2); overflow-wrap: anywhere; }
+.fl-text small { font-size: 12.5px; color: var(--mute); }
+.fl-save {
+  flex: none; display: grid; place-items: center; width: 44px; height: 44px; border: 0; border-radius: 12px;
+  background: none; color: var(--brand-text); cursor: pointer;
+}
+.fl-save:hover { background: var(--bg-soft); }
+
+/* ---- The picture viewer (PictureViewer): over the page, theme colours ---- */
+.pv {
+  position: fixed; inset: 0; z-index: 100; display: grid; grid-template-rows: auto minmax(0, 1fr) auto;
+  padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px) env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px);
+  background: color-mix(in srgb, var(--bg) 97%, transparent); color: var(--ink);
+}
+.pv-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 4px 12px 0 16px; }
+.pv-count { font-size: 13px; font-weight: 600; color: var(--ink-2); font-variant-numeric: tabular-nums; }
+.pv-close, .pv-nav, .pv-save {
+  display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 1px solid var(--line); border-radius: 50%;
+  background: var(--surface); color: var(--ink); font-size: 26px; line-height: 1; cursor: pointer;
+}
+.pv-close:hover, .pv-save:hover, .pv-nav:hover:not(:disabled) { background: var(--bg-soft); }
+.pv-close:focus-visible, .pv-save:focus-visible, .pv-nav:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.pv-save { margin-inline-start: auto; }
+.pv-nav:disabled { opacity: .35; cursor: default; }
+.pv-stage { min-height: 0; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 8px; padding: 4px 12px; touch-action: pan-y; }
+.pv-img { width: 100%; height: 100%; min-height: 0; object-fit: contain; user-select: none; }
+.pv-wait { margin: 0; text-align: center; color: var(--ink-2); font-size: 14px; }
+.pv-foot { display: grid; gap: 2px; justify-items: center; padding: 6px 16px 14px; text-align: center; }
+.pv-cap { margin: 0; font-size: 15px; line-height: 1.4; max-width: 60ch; overflow-wrap: anywhere; }
+.pv-name { margin: 0; font-size: 12.5px; color: var(--mute); overflow-wrap: anywhere; }
+@media screen and (max-width: 560px) {
+  .pv-nav { display: none; }
+  .pv-stage { grid-template-columns: minmax(0, 1fr); padding: 4px 0; }
+}

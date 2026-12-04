@@ -1,9 +1,9 @@
 __pycache__/
 *.pyc
 .DS_Store
-node_modules/
+node_modules
 venv/
-.venv/
+.venv
 _to_delete/
 
 # Local-only files
@@ -14,8 +14,23 @@ _to_delete/
 backend/.pgdata*/
 backend/logs/
 backend/qr-cards/
+backend/data/materials/
+backend/data/thumbs/
 graphify-out/
 .pytest_cache/
 
 # Dev HTTPS certificates (local authority key: never commit)
 app/.certs/
+
+# Face sign-in: models (261 MB) and the runner, copied in by `cd app && npm run models`
+app/public/models/
+app/public/ort/
+
+# design checker caches (settings in .impeccable/config.json are kept)
+**/.impeccable/hook.cache.json
+
+# screenshots from app/scripts scans
+app/.shots/
+
+# sign-in loop videos
+app/logo/

@@ -4,10 +4,16 @@ import { hashPassword } from "../../domain/auth";
 import { getAuthPort, isBackendDomain } from "../../data/domains/registry";
 import type { QrStatus } from "../../data/domains/auth/authPort";
 import { QrCode } from "../../ui/QrCode";
+import { FaceRegister } from "../face/FaceRegister";
+import { onThisComputer } from "../face/computer";
 import { useTeacher } from "./TeacherApp";
 import { MIN_PASSWORD, serverSession, teacherApi } from "./teacherApi";
 import { readFeel, saveFeel, tick, unlockAudio, type Feel } from "./tick";
+import { ChangesRow } from "../../native/ChangesRow";
+import { passwordChanged } from "../../native/phoneVault";
 import { ping, setSoundsOn, soundsOn } from "../../ui/sound";
+import { printPage } from "../../native/files";
+import { NotifySwitches, staffSwitches } from "../notifications/NotifySwitches";
 
 const errText = (e: unknown) => (e instanceof Error ? e.message : String(e));
 const longDay = (iso: string) => new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" });
@@ -23,6 +29,8 @@ export function TeacherSettings() {
   const [feel, setFeel] = useState<Feel>(readFeel);
   const [sounds, setSounds] = useState(soundsOn);
   if (!effectiveUser) return null;
+  // The nav link follows the section: computers only, and not while viewing as someone else.
+  const faceShown = !impersonating && isBackendDomain("auth") && onThisComputer();
   const setF = (next: Feel) => { setFeel(next); saveFeel(next); };
   const grid = activeTimetable?.config.grid;
   const lunchP = grid?.periods.find((p) => p.n === grid.lunchAfter), afterLunch = grid?.periods.find((p) => p.n === (grid?.lunchAfter ?? 0) + 1);
@@ -30,14 +38,13 @@ export function TeacherSettings() {
   return (
     <div className="tpage"><div className="tpage-in">
       <h1 className="pt">Settings</h1>
-      <p className="tlede">How Timetable Studio looks and sounds, and your account.</p>
       <div className="set">
         <nav className="setnav" aria-label="Settings sections">
-          <a href="#s-look">Appearance</a><a href="#s-feel">Scroll feel</a><a href="#s-sound">Sounds</a><a href="#s-acct">Your account</a>
-          <a href="#s-card">Sign-in card</a><a href="#s-day">The teaching day</a>
+          <a href="#s-look">Appearance</a><a href="#s-feel">Scroll feel</a><a href="#s-sound">Sounds</a>{isBackendDomain("auth") && <a href="#s-notify">Notifications</a>}<a href="#s-acct">Your account</a>
+          <a href="#s-card">Sign-in card</a>{faceShown && <a href="#s-face">Face sign-in</a>}<a href="#s-day">The teaching day</a>
         </nav>
         <div className="sets">
-          <section id="s-look"><h2>Appearance</h2><p className="sd">Pick what reads best where you use it most.</p>
+          <section id="s-look"><h2>Appearance</h2>
             <div className="themes">
               {THEMES.map(([k, label, d, c]) => (
                 <button key={k} className="theme" aria-pressed={themePref === k} onClick={() => setThemePref(k)}>
@@ -45,21 +52,21 @@ export function TeacherSettings() {
                 </button>
               ))}
             </div>
-            <p className="kept">Light and dark are kept on your account. Match device is kept on this device only.</p>
+            
           </section>
 
-          <section id="s-feel"><h2>Scroll feel</h2><p className="sd">The small click and buzz as each period passes on the Today screen.</p>
+          <section id="s-feel"><h2>Scroll feel</h2>
             <div className="tpanel rows">
-              <label><span className="tx"><b>Tick sound</b><small>Starts after your first tap or click, as browsers require.</small></span>
+              <label><span className="tx"><b>Tick sound</b></span>
                 <input className="sw" type="checkbox" checked={feel.tick} onChange={(e) => setF({ ...feel, tick: e.target.checked })} aria-label="Tick sound" /></label>
-              <label><span className="tx"><b>Vibration</b><small>Works on Android phones. iPhones don’t allow it in a browser.</small></span>
+              <label><span className="tx"><b>Vibration</b></span>
                 <input className="sw" type="checkbox" checked={feel.buzz} onChange={(e) => setF({ ...feel, buzz: e.target.checked })} aria-label="Vibration" /></label>
               <div><span className="tx"><b>Try it</b><small>Plays three ticks.</small></span>
                 <button className="tb sm" onClick={() => { unlockAudio(); [0, 90, 180].forEach((t, k) => setTimeout(() => tick(k === 2), t)); }}>Play</button></div>
             </div>
           </section>
 
-          <section id="s-sound"><h2>Sounds</h2><p className="sd">A soft click when you tap, and a ping when the office sends something.</p>
+          <section id="s-sound"><h2>Sounds</h2>
             <div className="tpanel rows">
               <label><span className="tx"><b>Click and ping</b><small>Kept on this device.</small></span>
                 <input className="sw" type="checkbox" checked={sounds} aria-label="Click and ping"
@@ -68,6 +75,12 @@ export function TeacherSettings() {
                 <button className="tb sm" disabled={!sounds} onClick={() => setTimeout(ping, 60)}>Play</button></div>
             </div>
           </section>
+
+          {isBackendDomain("auth") && (
+            <section id="s-notify"><h2>Notifications</h2>
+              <div className="tpanel"><NotifySwitches source={staffSwitches} locked={!!impersonating} /></div>
+            </section>
+          )}
 
           <section id="s-acct"><h2>Your account</h2>
             <div className="tpanel">
@@ -80,11 +93,14 @@ export function TeacherSettings() {
                 ? <div className="rows" style={{ borderTop: "1px solid var(--line)" }}><div><span className="tx"><b>Password</b><small>Only {impersonating.name} can change their password.</small></span></div></div>
                 : <Password />}
             </div>
+            {!impersonating && <ChangesRow look={{ line: "sd", button: "tb sm" }} />}
           </section>
 
-          <section id="s-card"><h2>Sign-in card</h2><p className="sd">Scan it at the staff-room screen to sign in without typing.</p>
+          <section id="s-card"><h2>Sign-in card</h2>
             <SignInCard disabled={!!impersonating} />
           </section>
+
+          {!impersonating && isBackendDomain("auth") && <FaceRegister skin="teacher" />}
 
           {grid && (
             <section id="s-day"><h2>The teaching day</h2><p className="sd">Set by the office for the whole school.</p>
@@ -123,7 +139,7 @@ function Password() {
     setMsg(bad); if (bad || busy) return;
     setBusy(true);
     try {
-      if (serverSession()) await teacherApi.changePassword(f.a, f.b);
+      if (serverSession()) { await teacherApi.changePassword(f.a, f.b); void passwordChanged(f.b, f.a).catch(() => {}); }
       else {
         if (effectiveUser && (await hashPassword(f.a)) !== effectiveUser.passwordHash) { setMsg("That is not your current password."); return; }
         await changePassword(f.b);
@@ -171,7 +187,7 @@ function SignInCard({ disabled }: { disabled: boolean }) {
     <div className="tpanel" style={{ padding: 20 }}>
       <p className="signed" style={{ margin: 0 }}>{disabled
         ? "Only the teacher can see or replace their own card."
-        : "Sign-in cards are issued by the college server. Sign in there to get yours."}</p>
+        : "Available when you sign in at college."}</p>
     </div>
   );
   const issue = async () => {
@@ -183,7 +199,17 @@ function SignInCard({ disabled }: { disabled: boolean }) {
       say({ title: status?.hasCredential ? "New sign-in card ready" : "Sign-in card ready", body: status?.hasCredential ? "Your old card no longer works." : undefined });
     } catch (e) { setErr(errText(e)); }
   };
+  // A card already made is shown again as it was: no need for a new one when it is lost.
+  const show = async () => {
+    setErr(null);
+    try {
+      const c = await getAuthPort().viewMyQr();
+      if (c) setPayload(c.payload); else setErr("There is no card to show. Get a new one.");
+    } catch (e) { setErr(errText(e)); }
+  };
   const has = !!status?.hasCredential;
+  const legacy = has && !status?.canShow;
+  const facts = `Card issued ${status?.issuedAt ? longDay(status.issuedAt) : ""}${status?.lastUsedAt ? `, last used ${longDay(status.lastUsedAt)}` : ""}.`;
   return (
     <div className="tpanel card-id">
       {payload
@@ -191,20 +217,29 @@ function SignInCard({ disabled }: { disabled: boolean }) {
         : <div className="card-blank" aria-hidden="true"><span>{has ? "Card issued" : "No card yet"}</span></div>}
       <div>
         <p>{payload
-          ? "Print this or keep a photo of it with your ID. It is shown only now; anyone holding it can open your timetable."
-          : has
-            ? `Card issued ${status?.issuedAt ? longDay(status.issuedAt) : ""}${status?.lastUsedAt ? `, last used ${longDay(status.lastUsedAt)}` : ""}. For safety the code is shown only when it is made. Lost it? Get a new one.`
-            : "You don’t have a card yet. Get one to sign in by scanning instead of typing."}</p>
-        <div className="acts"><button className="tb sm" onClick={() => (has ? setConfirm(true) : void issue())}>{has ? "Get a new card" : "Get my card"}</button></div>
+          ? "Keep it with your ID. Anyone holding it can sign in as you."
+          : legacy
+            ? `${facts} It was made before cards could be shown again, so get a new one once; after that it can always be shown.`
+            : has
+              ? `${facts} Lost the printout? Show it again here.`
+              : "No card yet."}</p>
+        <div className="acts">
+          {payload
+            ? <button className="tb sm" onClick={() => void printPage()}>Print</button>
+            : has && !legacy
+              ? <button className="tb sm primary" onClick={() => void show()}>Show my card</button>
+              : <button className="tb sm primary" onClick={() => (has ? setConfirm(true) : void issue())}>{has ? "Get a new card" : "Get my card"}</button>}
+          {has && !legacy && !confirm && <button className="tb sm" onClick={() => setConfirm(true)}>Get a new card</button>}
+        </div>
         {confirm && (
           <div className="confirm">Your old card stops working straight away.
-            <div className="acts" style={{ display: "flex", gap: 8 }}>
+            <div className="acts">
               <button className="tb sm primary" onClick={() => void issue()}>Get a new card</button>
               <button className="tb sm" onClick={() => setConfirm(false)}>Keep the old one</button>
             </div>
           </div>
         )}
-        {err && <p className="err">{err}</p>}
+        {err && <p className="err" role="alert">{err}</p>}
       </div>
     </div>
   );

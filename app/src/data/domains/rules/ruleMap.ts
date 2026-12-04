@@ -1,4 +1,4 @@
-import { DEFAULT_RULES } from "../../../domain/rules";
+import { DEFAULT_RULES, ruleIsSpecial } from "../../../domain/rules";
 import { RULE_KEY_BY_ID, RULE_WALL, type Rule } from "../../../domain/types";
 
 /**
@@ -58,12 +58,15 @@ export type BackendRuleDTO = {
   weight: number | null;
   params: Record<string, number> | null;
   notes: string | null;
+  /** Null until set: the app's default for the rule applies. */
+  special: boolean | null;
 };
 
 export type BackendRuleWriteBody = {
   weight: number;
   notes: string;
   params: Record<string, number>;
+  special: boolean;
 };
 
 /**
@@ -95,6 +98,7 @@ export function toAppRule(dto: BackendRuleDTO): Rule | undefined {
     weight: dto.weight ?? dto.defaultWeight ?? base.weight,
     params: dto.params && Object.keys(dto.params).length > 0 ? { ...dto.params } : { ...base.params },
     note: dto.notes ?? base.note,
+    special: dto.special ?? base.special ?? false,
   };
 }
 
@@ -116,5 +120,5 @@ export function toAppRules(dtos: BackendRuleDTO[]): Rule[] {
 /** One rule, as the body of a PUT. Weight is clamped to the range the API takes. */
 export function toWriteBody(rule: Rule): BackendRuleWriteBody {
   const weight = Math.max(0, Math.min(RULE_WALL, Math.round(rule.weight)));
-  return { weight, notes: rule.note ?? "", params: { ...(rule.params ?? {}) } };
+  return { weight, notes: rule.note ?? "", params: { ...(rule.params ?? {}) }, special: ruleIsSpecial(rule) };
 }

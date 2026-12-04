@@ -1,12 +1,15 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useStore } from "../../store/store";
 import { WeekTable, type WeekSlot } from "../../ui/WeekTable";
 import { cellKey, slotExists, type Day, type Period } from "../../domain/types";
+import { printPage } from "../../native/files";
 
 /** Every class's published week, one at a time. Read-only for everybody. */
 export function ClassTimetablesPage() {
-  const { snap, maps, activeTimetable } = useStore();
-  const [sectionId, setSectionId] = useState("");
+  const { snap, maps, activeTimetable, focus } = useStore();
+  // Opened from search or a link on another page: that class first.
+  const [sectionId, setSectionId] = useState(focus?.section ?? "");
+  useEffect(() => { if (focus?.section) setSectionId(focus.section); }, [focus?.section]);
   if (!snap) return null;
 
   if (!activeTimetable) return (
@@ -51,7 +54,7 @@ export function ClassTimetablesPage() {
               </optgroup>
             ))}
           </select>
-          <button className="btn sm" onClick={() => window.print()}>Print</button>
+          <button className="btn sm" onClick={() => void printPage()}>Print</button>
         </div>
       </div>
 

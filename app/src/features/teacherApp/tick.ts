@@ -3,6 +3,8 @@
  * the middle of the Today screen. Browsers only allow sound after a tap or key,
  * so the audio is unlocked on the first one.
  */
+import { hapticTick } from "../../native";
+
 export type Feel = { tick: boolean; buzz: boolean };
 
 const KEY = "tts.feel";
@@ -43,7 +45,8 @@ export function armAudio() {
 }
 
 export function tick(strong = false) {
-  if (feel.buzz && "vibrate" in navigator) { try { navigator.vibrate(strong ? 14 : 7); } catch { /* not allowed */ } }
+  // In the phone app the buzz is the phone's own tap feel; a browser gets the vibration call.
+  if (feel.buzz && !hapticTick(strong) && "vibrate" in navigator) { try { navigator.vibrate(strong ? 14 : 7); } catch { /* not allowed */ } }
   if (!feel.tick || !ctx || !noise || ctx.state !== "running") return;
   const src = ctx.createBufferSource(), bp = ctx.createBiquadFilter(), g = ctx.createGain();
   src.buffer = noise;

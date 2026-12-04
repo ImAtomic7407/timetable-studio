@@ -13,7 +13,7 @@ export function MyLeavePage() {
     return (
       <div className="page scroll">
         <h1>My leave</h1>
-        <p className="lede">Leave requests go to the registrar through the server. Sign in against the server to ask for leave.</p>
+        <p className="lede">Sign in on the college server to see this.</p>
       </div>
     );
   }
@@ -72,10 +72,7 @@ function MyLeave() {
     return (
       <div className="page scroll">
         <h1>My leave</h1>
-        <p className="lede">
-          This account isn't linked to a teacher on the published timetable yet. Ask the registrar to link it,
-          then you can ask for leave here.
-        </p>
+        <p className="lede">Not linked to a teacher yet. Ask the registrar.</p>
       </div>
     );
   }
@@ -91,7 +88,6 @@ function MyLeave() {
       <div className="page-head">
         <div>
           <h1>My leave</h1>
-          <p className="lede">Ask here and the registrar is told at once. You'll get their answer in the bell, top right.</p>
         </div>
       </div>
 

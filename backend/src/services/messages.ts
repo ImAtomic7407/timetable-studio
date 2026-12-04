@@ -1,5 +1,6 @@
 import type { Message } from "@prisma/client";
 import { prisma } from "../db/client.js";
+import { cached } from "../cache/index.js";
 import { recordAudit } from "./audit.js";
 import { ConflictError, ForbiddenError, NotFoundError, ValidationError } from "./errors.js";
 import { dayView, publishedTimetable } from "./attendance.js";
@@ -70,11 +71,12 @@ const toOut = (m: Row): MessageOut => {
   };
 };
 
-const threadRows = (threadUserId: string) => prisma.message.findMany({
+// One thread per teacher, read by the teacher and the office alike.
+const threadRows = (threadUserId: string) => cached(`messages:thread:${threadUserId}`, () => prisma.message.findMany({
   where: { threadUserId },
   orderBy: { createdAt: "asc" },
   include: { author: { select: { name: true } } },
-});
+}));
 
 const preview = (s: string) => (s.length > 120 ? `${s.slice(0, 117)}…` : s);
 
