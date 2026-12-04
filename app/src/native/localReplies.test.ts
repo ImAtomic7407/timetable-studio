@@ -53,6 +53,12 @@ describe("the times a register allows", () => {
     expect(openRefusal({ ...meeting, away: null }, rosterA, at("09:00"))).toBeNull();
   });
 
+  it("refuses the teacher's own class while another teacher covers it or has taken it, as the college would", () => {
+    expect(openRefusal({ ...meeting, coveredBy: "Mr. Rohan" }, rosterA, at("09:00"))).toBe("Mr. Rohan is taking this class.");
+    expect(openRefusal({ ...meeting, takenBy: "Ms. Siya" }, rosterA, at("09:00"))).toBe("Ms. Siya has already taken this class's attendance.");
+    expect(openRefusal({ ...meeting, coveredBy: null, takenBy: null }, rosterA, at("09:00"))).toBeNull();
+  });
+
   it("a phone register's id gives back its class meeting, and nothing else does", () => {
     expect(refOfPhoneId(phoneSheetId(meeting))).toEqual({ date: "2026-11-20", period: 1, classId: "bca1a" });
     expect(refOfPhoneId("ck123")).toBeNull();

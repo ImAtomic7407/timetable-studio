@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { cellKey, slotExists, teacherCodeFor, DAYS, type Day, type Period } from "../../domain/types";
 import type { useStore } from "../../store/store";
 import type { MyCover } from "./teacherApi";
+import type { Meeting } from "./classAttendance";
 
 type S = ReturnType<typeof useStore>;
 
@@ -152,14 +153,40 @@ export function stateLine(list: Item[], now: number) {
   if (run && run.kind === "lunch") return { live: false, text: `Lunch · next class at ${nx?.start}` };
   return { live: false, text: `Free now · next class at ${nx?.start}` };
 }
+/** What became of a class, from the college's registers: never from the clock. */
+export type Outcome = "taught" | { takenBy: string } | "not_taken";
+
+/** Null when there is no record to go by (no answer from the college): the card then only says it ended. */
+export function outcomeOf(m: Meeting | null | undefined): Outcome | null {
+  if (!m) return null;
+  if (m.sheet) return "taught";
+  if (m.takenBy) return { takenBy: m.takenBy };
+  return "not_taken";
+}
+
+/** The teacher who is taking (or took) this class instead, or null when it is the teacher's own to mark. */
+export function othersClass(m: Meeting): string | null {
+  return m.takenBy || m.coveredBy || null;
+}
+
+/** The line under a class another teacher is taking; a finished one taken by them already says so in its word. */
+export function coverNote(m: Meeting, past: boolean): string | null {
+  if (m.takenBy) return past ? null : `Taken by ${m.takenBy}`;
+  return m.coveredBy ? `Covered by ${m.coveredBy}` : null;
+}
+
 /**
- * The word on a card. A finished class says "Taught" only when its attendance was taken
- * (`taught`); the clock alone shows only that it ended, not that anyone was there.
+ * The word on a card. A finished class says "Taught" only when the teacher's own register was
+ * taken, "Taken by …" when another teacher's was, and "Not taken" when the college has none.
  */
-export function labelFor(it: Item, now: number, taught = false) {
+export function labelFor(it: Item, now: number, outcome: Outcome | null = null) {
   const st = statusOf(it, now);
   if (st === "now") return it.kind === "class" ? `Now · ${it.e - now} min left` : it.kind === "lunch" ? "Lunch now" : `Free now · till ${it.end}`;
-  if (st === "past") return it.kind === "class" ? (taught ? "Taught" : "Ended") : "Done";
+  if (st === "past") {
+    if (it.kind !== "class") return "Done";
+    if (!outcome) return "Ended";
+    return outcome === "taught" ? "Taught" : outcome === "not_taken" ? "Not taken" : `Taken by ${outcome.takenBy}`;
+  }
   const mins = it.s - now;
   return mins <= 60 ? `Starts in ${mins} min` : `Starts at ${it.start}`;
 }

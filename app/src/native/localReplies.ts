@@ -81,6 +81,8 @@ export function buildSheet(meeting: Meeting, roster: RosterClass, kept: Sheet | 
 /** Why a class cannot be opened here, or null when it can. */
 export function openRefusal(meeting: Meeting | undefined, roster: RosterClass | undefined, now: Date): string | null {
   if (!meeting || !roster) return "This class can't be opened on this phone yet. Open it again in a moment.";
+  if (meeting.takenBy) return `${meeting.takenBy} has already taken this class's attendance.`;
+  if (meeting.coveredBy) return `${meeting.coveredBy} is taking this class.`;
   if (meeting.away) return AWAY_TEXT[meeting.away];
   const w = windows(meeting.date, meeting.startsAt, meeting.endsAt);
   if (now < w.opensAt) return "This class opens 5 minutes before it starts.";

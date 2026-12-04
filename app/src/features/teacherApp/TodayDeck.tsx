@@ -3,7 +3,7 @@ import { useStore } from "../../store/store";
 import { useTeacher } from "./TeacherApp";
 import { teacherApi, serverSession, type MyCover } from "./teacherApi";
 import {
-  currentIndex, dayItems, greeting, isoDate, labelFor, stateLine, statusOf, teacherWeek, todayName, useNow, type Item,
+  coverNote, currentIndex, dayItems, greeting, isoDate, labelFor, othersClass, outcomeOf, stateLine, statusOf, teacherWeek, todayName, useNow, type Item,
 } from "./day";
 import { classAttendanceApi, meetingKey, type Meeting, type MeetingRef } from "./classAttendance";
 import { tick } from "./tick";
@@ -139,7 +139,8 @@ function Card({ it, now, onDecline, att, onAttend }: {
     <><div className="c-label">{labelFor(it, now)}</div><h2 className="c-sub">Lunch</h2><div className="c-time" style={{ marginTop: 4 }}>{it.start} – {it.end}</div></>
   );
   const isClass = it.kind === "class";
-  const taught = !!att?.meeting.sheet;
+  const outcome = outcomeOf(att?.meeting);
+  const note = att ? coverNote(att.meeting, st === "past") : null;
   const c = it.cover;
   return (
     <>
@@ -147,8 +148,8 @@ function Card({ it, now, onDecline, att, onAttend }: {
       {st === "now" && isClass && <div className="c-bar"><i style={{ ["--p" as string]: ((now - it.s) / (it.e - it.s)).toFixed(3) }} /></div>}
       <div className="c-label">
         {st === "now" && isClass && <span className="pulse" />}
-        {st === "past" && isClass && taught && <Icon d={CHECK} size={16} />}
-        {labelFor(it, now, taught)}
+        {st === "past" && isClass && outcome === "taught" && <Icon d={CHECK} size={16} />}
+        {labelFor(it, now, outcome)}
       </div>
       {!it.lesson ? <h2 className="c-sub">Free period</h2> : <>
         <h2 className="c-sub">{it.lesson.subjectName}</h2>
@@ -163,7 +164,8 @@ function Card({ it, now, onDecline, att, onAttend }: {
               <button onClick={(e) => { e.stopPropagation(); onDecline(c.id); }}>Can’t take it?</button>}
           </div>
         )}
-        {att && <MarkButton meeting={att.meeting} now={new Date()} onOpen={() => onAttend(att.ref)} />}
+        {note && <div className="c-cover">{note}</div>}
+        {att && !othersClass(att.meeting) && <MarkButton meeting={att.meeting} now={new Date()} onOpen={() => onAttend(att.ref)} />}
       </>}
     </>
   );

@@ -126,12 +126,31 @@ describe("opening a class's attendance", () => {
 
     const rohanDay = (await myMeetings(rohan.id, 1, mon(9, 5))).meetings;
     expect(rohanDay.map((m) => [m.period, m.cover, m.sheet?.total ?? null])).toEqual([[1, true, 2], [2, false, null]]);
+    // Sara still sees her class, named as Rohan's to take and taken by him; it never opens for her.
     const saraDay = (await myMeetings(sara.id, 1, mon(9, 5))).meetings;
-    expect(saraDay.map((m) => m.period)).toEqual([3]);
+    expect(saraDay.map((m) => [m.period, m.coveredBy, m.takenBy, m.sheet, m.canOpen])).toEqual([
+      [1, "Mr. Rohan", "Mr. Rohan", null, false], [3, null, null, null, false],
+    ]);
+    expect(rohanDay.map((m) => [m.coveredBy, m.takenBy])).toEqual([[null, null], [null, null]]);
 
     // Released: Sara's own class again, but Rohan took it, so his sheet stays his.
     await prisma.coverAssignment.update({ where: { id: cover.id }, data: { releasedAt: new Date() } });
     await expect(openSheet(sara.id, P1, mon(9, 10))).rejects.toThrow(/Mr. Rohan has already taken/);
+    const handedBack = (await myMeetings(sara.id, 1, mon(9, 10))).meetings.find((m) => m.period === 1)!;
+    expect([handedBack.coveredBy, handedBack.takenBy, handedBack.sheet, handedBack.canOpen]).toEqual([null, "Mr. Rohan", null, false]);
+  });
+
+  it("a covered class with no register says who was to take it, and nobody as having taken it", async () => {
+    const { sara } = await week();
+    await prisma.coverAssignment.create({
+      data: { date: MONDAY, period: 1, sectionId: "bca1a", absentKey: "ms-sara", absentName: "Ms. Sara", coverKey: "mr-rohan", coverName: "Mr. Rohan",
+        absentTeacherId: await teacherIdOf("ms-sara"), coverTeacherId: await teacherIdOf("mr-rohan") },
+    });
+    const p1 = (await myMeetings(sara.id, 1, mon(18, 0))).meetings.find((m) => m.period === 1)!;
+    expect([p1.coveredBy, p1.takenBy, p1.sheet, p1.canOpen]).toEqual(["Mr. Rohan", null, null, false]);
+    // Her own class that nobody took: no one named, and she may still take it late.
+    const p3 = (await myMeetings(sara.id, 1, mon(18, 0))).meetings.find((m) => m.period === 3)!;
+    expect([p3.coveredBy, p3.takenBy, p3.sheet, p3.canOpen]).toEqual([null, null, null, true]);
   });
 
   it("counts a moved student in the new class from the day of the move", async () => {

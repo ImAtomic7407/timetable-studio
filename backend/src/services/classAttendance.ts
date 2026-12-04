@@ -84,6 +84,10 @@ export type MeetingOut = {
   canOpen: boolean;
   /** Why the teacher cannot take this class: not marked in that day, on leave, or in only after it ended. */
   away: Away | null;
+  /** The teacher's own class, but another teacher holds the cover on it: theirs to take. */
+  coveredBy: string | null;
+  /** Another teacher's register is on this class (a cover, or one since handed back). */
+  takenBy: string | null;
 };
 
 export type Away = "not_in" | "on_leave" | "came_after";
@@ -156,7 +160,7 @@ async function teacherOrRefuse(userId: string, tt: Timetable | null) {
   return teacher;
 }
 
-type Slot = Omit<MeetingOut, "sheet" | "canOpen" | "away">;
+type Slot = Omit<MeetingOut, "sheet" | "canOpen" | "away" | "takenBy">;
 
 // ---- Is the teacher in? ----------------------------------------------------------------
 
@@ -186,22 +190,22 @@ async function assertIn(teacherKey: string, date: string, endsAt: string) {
   if (away) throw new ServiceError(AWAY_TEXT[away], 403, away);
 }
 
-/** A teacher's class meetings on one day: their own (unless covered by someone else) and the ones they cover. */
+/** A teacher's class meetings on one day: their own (one covered by someone else names them) and the ones they cover. */
 async function meetingsOn(tt: Timetable, teacherKey: string, date: string): Promise<Slot[]> {
   const day = weekdayOf(date);
   if (!day) return [];
   const covers = await prisma.coverAssignment.findMany({ where: { date, releasedAt: null } });
-  const coveredAway = new Set(covers.filter((c) => c.coverKey !== teacherKey).map((c) => `${c.sectionId}|${c.period}`));
+  const coveredAway = new Map(covers.filter((c) => c.coverKey !== teacherKey).map((c) => [`${c.sectionId}|${c.period}`, c.coverName]));
   const all = classesOn(tt, day);
   const out: Slot[] = [];
   for (const c of all.get(teacherKey) ?? []) {
-    if (coveredAway.has(`${c.sectionId}|${c.period}`)) continue;
-    out.push({ date, period: c.period, classId: c.sectionId, className: c.sectionName, subjectName: c.subjectName, startsAt: c.start, endsAt: c.end, roomName: c.roomName, cover: false });
+    const coveredBy = coveredAway.get(`${c.sectionId}|${c.period}`) ?? null;
+    out.push({ date, period: c.period, classId: c.sectionId, className: c.sectionName, subjectName: c.subjectName, startsAt: c.start, endsAt: c.end, roomName: c.roomName, cover: false, coveredBy });
   }
   for (const cv of covers.filter((c) => c.coverKey === teacherKey)) {
     const own = all.get(cv.absentKey)?.find((c) => c.period === cv.period && c.sectionId === cv.sectionId);
     if (!own || out.some((o) => o.period === cv.period && o.classId === cv.sectionId)) continue;
-    out.push({ date, period: own.period, classId: own.sectionId, className: own.sectionName, subjectName: own.subjectName, startsAt: own.start, endsAt: own.end, roomName: own.roomName, cover: true });
+    out.push({ date, period: own.period, classId: own.sectionId, className: own.sectionName, subjectName: own.subjectName, startsAt: own.start, endsAt: own.end, roomName: own.roomName, cover: true, coveredBy: null });
   }
   return out.sort((a, b) => a.period - b.period || a.className.localeCompare(b.className));
 }
@@ -263,7 +267,15 @@ export async function myMeetings(userId: string, days = 14, now = new Date()): P
   const counts = await countsOf(sheets.map((s) => s.id));
   const names = await publishedClassNames();
   const classIdOf = new Map([...names].map(([sectionDbId, n]) => [sectionDbId, n.classId]));
-  const sheetAt = new Map(sheets.map((s) => [`${s.date}|${s.period}|${classIdOf.get(s.sectionId) ?? s.classId}`, s]));
+  const keyOf = (s: { date: string; period: number; sectionId: string; classId: string }) => `${s.date}|${s.period}|${classIdOf.get(s.sectionId) ?? s.classId}`;
+  const sheetAt = new Map(sheets.map((s) => [keyOf(s), s]));
+  // Registers another teacher took on these classes: the class is theirs, and the card says who.
+  const mine = new Set([teacher.id, ...(await myKeys(userId))]);
+  const others = await prisma.classAttendance.findMany({
+    where: { date: { gte: from, lte: today }, period: { in: [...new Set(slots.map((m) => m.period))] } },
+    select: { date: true, period: true, sectionId: true, classId: true, teacherKey: true, teacherName: true },
+  });
+  const takenByAt = new Map(others.filter((s) => !mine.has(s.teacherKey)).map((s) => [keyOf(s), s.teacherName]));
 
   const marks = await prisma.attendanceMark.findMany({ where: { teacherKey: teacher.id, date: { gte: from, lte: today } }, select: { date: true, status: true, arrivedAt: true } });
   const markOn = new Map(marks.map((k) => [k.date, k]));
@@ -273,12 +285,14 @@ export async function myMeetings(userId: string, days = 14, now = new Date()): P
     const s = sheetAt.get(key);
     sheetAt.delete(key);
     const away = awayFrom(markOn.get(m.date) ?? null, m.date, m.endsAt);
-    return { ...m, sheet: s ? { id: s.id, ...counts.get(s.id)! } : null, canOpen: !away && openableAt(m.date, m.startsAt, m.endsAt, now), away };
+    const takenBy = s ? null : takenByAt.get(key) ?? null;
+    const someoneElse = !!(m.coveredBy || takenBy);
+    return { ...m, sheet: s ? { id: s.id, ...counts.get(s.id)! } : null, canOpen: !away && !someoneElse && openableAt(m.date, m.startsAt, m.endsAt, now), away, takenBy };
   });
   for (const s of sheetAt.values()) {
     out.push({
       date: s.date, period: s.period, classId: s.classId, className: s.className, subjectName: s.subjectName,
-      startsAt: s.startsAt, endsAt: s.endsAt, roomName: null, cover: false,
+      startsAt: s.startsAt, endsAt: s.endsAt, roomName: null, cover: false, coveredBy: null, takenBy: null,
       sheet: { id: s.id, ...counts.get(s.id)! }, canOpen: false, away: awayFrom(markOn.get(s.date) ?? null, s.date, s.endsAt),
     });
   }

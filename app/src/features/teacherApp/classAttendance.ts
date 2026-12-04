@@ -25,6 +25,10 @@ export type Meeting = {
   canOpen: boolean;
   /** Why the teacher cannot take it (not marked in, on leave, in after it ended); missing in an older kept copy. */
   away?: Away | null;
+  /** The teacher's own class, but another teacher holds the cover on it; missing in an older kept copy. */
+  coveredBy?: string | null;
+  /** Another teacher's register is on this class; missing in an older kept copy. */
+  takenBy?: string | null;
 };
 
 export type SheetStudent = {
